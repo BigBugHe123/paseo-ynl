@@ -1,0 +1,62 @@
+npm run build:web --workspace=@getpaseo/app。#打包前端html静态独立部署
+```nginx 配置，按实际情况自己修改，这个只是模版
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 443 ssl;
+  server_name paseo.example.com;
+
+  ssl_certificate     /etc/letsencrypt/live/paseo.example.com/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/paseo.example.com/privkey.pem;
+
+  client_max_body_size 100m;
+
+  location / {
+    proxy_pass http://127.0.0.1:6767;
+    proxy_http_version 1.1;
+
+    # WebSocket upgrade
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+
+    # Preserve origin + scheme so the UI connects back over wss://
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+    # Long-lived, unbuffered streams
+    proxy_buffering off;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+  }
+}
+```
+
+后端部署：
+Node.js 22.16 或以上。
+在项目根目录下执行：
+npm ci
+mkdir -p artifacts/backend
+
+for pkg in highlight relay protocol client plugin server cli; do
+  npm pack --workspace="@getpaseo/$pkg" \
+    --pack-destination="$PWD/artifacts/backend" || break
+done
+
+
+这会按依赖顺序构建并打包，生成的 7 个 .tgz 都在 artifacts/backend/。打 server 包时会自动构建并打入 Web UI
+
+
+在服务器上执行：
+npm install -g ./*.tgz  #安装所有包
+
+paseo daemon config set features.webUi.enabled true  #是否开启内置ui，就是直接连接他就行，他自带web前端
+paseo daemon config set daemon.listen 127.0.0.1:6767    #设置监听端口和ip
+paseo daemon config set daemon.hostnames '["paseo.example.com"]' #设置域名
+paseo daemon set-password   #设置密码
+paseo daemon start  #启动
+
+
