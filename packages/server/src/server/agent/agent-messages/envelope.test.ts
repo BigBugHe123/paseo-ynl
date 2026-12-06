@@ -92,12 +92,14 @@ describe("trailing marker", () => {
         text: "First question",
         clientMessageId: "user-1",
         messageId: "provider-echo",
+        batchId: "user-1",
       },
       {
         type: "user_message",
         text: "Second question",
         clientMessageId: "user-2",
         messageId: "provider-echo",
+        batchId: "user-1",
       },
     ]);
   });

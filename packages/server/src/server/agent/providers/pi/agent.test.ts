@@ -1603,6 +1603,33 @@ describe("PiRpcAgentSession", () => {
     await session.close();
   });
 
+  test("shows delivered steering within the active turn as a notice", async () => {
+    const { pi, session, events } = await createSession();
+    const runtime = pi.latestSession();
+    await session.startTurn("Original request");
+    runtime.emit({
+      type: "message_end",
+      message: {
+        role: "custom",
+        customType: "paseo-pi-steering",
+        content: "Focus on the tests",
+        display: false,
+      },
+    });
+
+    expect(events.timelineAndCompletionEvents()).toContainEqual({
+      type: "timeline",
+      item: {
+        type: "notification",
+        level: "info",
+        message: "Focus on the tests",
+        steering: {},
+      },
+    });
+    expect(events.turnCompletedEvents()).toHaveLength(0);
+    await session.close();
+  });
+
   test("surfaces Pi extension command messages and completes when no agent turn starts", async () => {
     const { pi, session, events } = await createSession();
     const fakeSession = pi.latestSession();
@@ -3268,6 +3295,47 @@ describe("PiRpcAgentSession steering", () => {
     ]);
   });
 
+  test("keeps a delivered extension follow-up distinct from the original prompt after steering", async () => {
+    const { pi, session, events } = await createSession();
+    const runtime = pi.latestSession();
+    await session.startTurn("Original prompt", { clientMessageId: "client-original" });
+    runtime.finishSubmittedUserMessage({
+      id: "entry-original",
+      parentId: null,
+      text: "Original prompt",
+    });
+    runtime.emit({
+      type: "message_end",
+      message: {
+        role: "custom",
+        customType: "paseo-pi-steering",
+        content: "Guide the reply",
+        display: false,
+      },
+    });
+    runtime.finishSubmittedUserMessage({
+      id: "entry-follow-up",
+      parentId: "entry-original",
+      text: "This was appended",
+    });
+    expect(events.timelineItems()).toEqual([
+      {
+        type: "user_message",
+        text: "Original prompt",
+        messageId: "entry-original",
+        clientMessageId: "client-original",
+      },
+      {
+        type: "notification",
+        level: "info",
+        message: "Guide the reply",
+        steering: { promptMessageId: "entry-original" },
+      },
+      { type: "user_message", text: "This was appended", messageId: "entry-follow-up" },
+    ]);
+    await session.close();
+  });
+
   test("does not reuse the foreground client ID for a steer without one", async () => {
     const { pi, session, events } = await createSession();
     const fakeSession = pi.latestSession();
@@ -3700,9 +3768,20 @@ describe("PiRpcAgentClient", () => {
     });
   });
 
+  function createCatalogClient(pi: FakePi, defaultThinkingLevel?: PiThinkingLevel) {
+    const dir = mkdtempSync(path.join(tmpdir(), "paseo-pi-catalog-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ defaultThinkingLevel }));
+    return new PiRpcAgentClient({
+      logger: pino({ level: "silent" }),
+      runtime: pi,
+      runtimeSettings: { env: { PI_CODING_AGENT_DIR: dir } },
+    });
+  }
+
   test("discovers models from a short-lived Pi session in the requested cwd", async () => {
     const pi = new FakePi();
-    const client = createClient(pi);
+    const client = createCatalogClient(pi);
     const catalogPromise = client.fetchCatalog({
       scope: "workspace",
       cwd: "/workspace/with-extension",
@@ -3732,16 +3811,16 @@ describe("PiRpcAgentClient", () => {
     expect(pi.recordedLaunches[0]?.argv).not.toContain("--approve");
   });
 
-  test("marks the model Pi resolves from its own settings as the catalog default", async () => {
+  test("uses the global thinking default for every Pi catalog model", async () => {
     const pi = new FakePi();
-    const unconfigured = { provider: "openai", id: "gpt-4", name: "GPT-4", reasoning: false };
+    const unconfigured = { provider: "openai", id: "gpt-4", name: "GPT-4", reasoning: true };
     const configured = { provider: "zai", id: "glm-5.3", name: "GLM-5.3", reasoning: true };
     pi.queueSessionSetup((session) => {
       session.models = [unconfigured, configured];
-      session.state = { ...session.state, model: configured };
+      session.state = { ...session.state, model: configured, thinkingLevel: "high" };
     });
 
-    const catalog = await createClient(pi).fetchCatalog({
+    const catalog = await createCatalogClient(pi, "low").fetchCatalog({
       scope: "workspace",
       cwd: "/workspace/project",
       force: false,
@@ -3750,6 +3829,10 @@ describe("PiRpcAgentClient", () => {
     expect(catalog.models.filter((model) => model.isDefault).map((model) => model.id)).toEqual([
       "zai/glm-5.3",
     ]);
+    expect(catalog.models.find((model) => model.isDefault)?.defaultThinkingOptionId).toBe("low");
+    expect(
+      catalog.models.find((model) => model.id === "openai/gpt-4")?.defaultThinkingOptionId,
+    ).toBe("low");
   });
 
   test("honors per-model Pi thinking maps and clamps the catalog default upward", async () => {
@@ -3757,7 +3840,7 @@ describe("PiRpcAgentClient", () => {
     pi.queueSessionSetup((session) => {
       session.models = [RESTRICTED_THINKING_MODEL];
     });
-    const client = createClient(pi);
+    const client = createCatalogClient(pi);
 
     const catalog = await client.fetchCatalog({
       scope: "workspace",
@@ -3843,7 +3926,7 @@ describe("PiRpcAgentClient", () => {
       pi.queueSessionSetup((session) => {
         session.models = [model];
       });
-      const catalog = await createClient(pi).fetchCatalog({
+      const catalog = await createCatalogClient(pi).fetchCatalog({
         scope: "workspace",
         cwd: "/workspace/project",
         force: false,

@@ -364,11 +364,13 @@ export function runPluginClientBundle(
       if (!isComponentType(contribution.Component)) {
         throw new Error(`Composer item ${normalizedId} is not a component`);
       }
+      const { Component, placement } = contribution;
+      if (placement !== undefined && placement !== "send" && placement !== "above") {
+        throw new Error(`Invalid composer item placement: ${placement}`);
+      }
       composerItemIds.add(normalizedId);
-      return register(
-        collector.composerItems,
-        { id: normalizedId, Component: contribution.Component },
-        () => composerItemIds.delete(normalizedId),
+      return register(collector.composerItems, { id: normalizedId, Component, placement }, () =>
+        composerItemIds.delete(normalizedId),
       );
     },
     addComposerPillItem(contribution: PluginComposerPillItemContribution) {

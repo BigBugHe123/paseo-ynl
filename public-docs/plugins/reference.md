@@ -2887,6 +2887,9 @@ the draft composer for a new agent, and the composer on the New workspace screen
 reads and changes what the composer configures, and `Toggle`, `Select` and `Action` from
 `@getpaseo/plugin/client/ui` draw the controls.
 
+On an agent chat composer, set `placement: "send"` to place a control beside the send button during
+an active turn, or `placement: "above"` to place content above the input.
+
 ```tsx
 import { useComposer, type PluginClientContext } from "@getpaseo/plugin/client";
 import { Action, Select, Toggle } from "@getpaseo/plugin/client/ui";

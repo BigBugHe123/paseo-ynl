@@ -727,9 +727,15 @@ describe("evaluatePluginClientBundle", () => {
         const remove = plugin.addComposerItem({ id: "flag", Component: Item });
         remove();
         plugin.addComposerItem({ id: "flag", Component: Item });
+        plugin.addComposerItem({ id: "send", Component: Item, placement: "send" });
+        plugin.addComposerItem({ id: "pending", Component: Item, placement: "above" });
       `),
     );
-    expect(plugin.composerItems.map((item) => item.id)).toEqual(["flag"]);
+    expect(plugin.composerItems.map(({ id, placement }) => [id, placement])).toEqual([
+      ["flag", undefined],
+      ["send", "send"],
+      ["pending", "above"],
+    ]);
   });
 
   it("rejects duplicate and non-component composer items", () => {

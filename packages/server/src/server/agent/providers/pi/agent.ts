@@ -77,6 +77,7 @@ import {
 } from "../diagnostic-utils.js";
 import {
   getUserMessageText,
+  mapPiSteeringNotice,
   streamPiHistory,
   type PiCapturedUserMessageEntry,
 } from "./history-mapper.js";
@@ -345,7 +346,7 @@ interface PiSlashCommandInvocation {
 
 type AutoCompactMode = boolean | "toggle" | "unknown";
 
-function isPiThinkingLevel(value: string | null | undefined): value is PiThinkingLevel {
+function isPiThinkingLevel(value: unknown): value is PiThinkingLevel {
   return (
     value === "off" ||
     value === "minimal" ||
@@ -583,6 +584,20 @@ function resolvePiAgentDir(env: Record<string, string> | undefined): string {
     return resolvePath(homedir(), configured.slice(2));
   }
   return resolvePath(configured);
+}
+
+function readPiDefaultThinkingLevel(env: Record<string, string> | undefined): PiThinkingLevel {
+  try {
+    const settings: unknown = JSON.parse(
+      readFileSync(join(resolvePiAgentDir(env), "settings.json"), "utf8"),
+    );
+    if (isRecord(settings) && isPiThinkingLevel(settings.defaultThinkingLevel)) {
+      return settings.defaultThinkingLevel;
+    }
+  } catch {
+    // Pi can still supply a catalog when its global settings file is absent or unreadable.
+  }
+  return DEFAULT_PI_THINKING_LEVEL;
 }
 
 function readPiGlobalMcpConfig(env: Record<string, string> | undefined): Record<string, unknown> {
@@ -1114,6 +1129,7 @@ function buildExtensionUiResponse(
 
 function resolvePiThinkingConfig(
   model: PiModel,
+  defaultThinkingLevel: PiThinkingLevel,
 ): Pick<AgentModelDefinition, "thinkingOptions" | "defaultThinkingOptionId"> {
   if (!model.reasoning) {
     return { thinkingOptions: undefined, defaultThinkingOptionId: undefined };
@@ -1130,7 +1146,7 @@ function resolvePiThinkingConfig(
     return true;
   });
   const defaultIndex = PI_THINKING_OPTIONS.findIndex(
-    (option) => option.id === DEFAULT_PI_THINKING_LEVEL,
+    (option) => option.id === defaultThinkingLevel,
   );
   // Pi clamps upward first, then falls back to the highest remaining lower level.
   const higherDefault = supportedOptions.find(
@@ -1154,8 +1170,15 @@ function resolvePiThinkingConfig(
   };
 }
 
-function mapPiModel(model: PiModel, provider: AgentProvider): AgentModelDefinition {
-  const { thinkingOptions, defaultThinkingOptionId } = resolvePiThinkingConfig(model);
+function mapPiModel(
+  model: PiModel,
+  provider: AgentProvider,
+  defaultThinkingLevel: PiThinkingLevel,
+): AgentModelDefinition {
+  const { thinkingOptions, defaultThinkingOptionId } = resolvePiThinkingConfig(
+    model,
+    defaultThinkingLevel,
+  );
   return {
     provider,
     id: `${model.provider}/${model.id}`,
@@ -1194,6 +1217,7 @@ export class PiRpcAgentSession implements AgentSession {
   private readonly extensionHost: ReturnType<typeof createPiExtensionHost>;
   private activeTurnId: string | null = null;
   private activeClientMessageId: string | null = null;
+  private lastSubmittedUserEntry: { turnId: string | undefined; messageId: string } | undefined;
   private activeAssistantMessageId: string | null = null;
   private readonly activeAssistantContent = new MessageContentStream();
   private activeTurnStarted = false;
@@ -1327,6 +1351,7 @@ export class PiRpcAgentSession implements AgentSession {
     this.turnMeter.begin(Date.now());
     this.usagePoller.startTurn();
     this.activeClientMessageId = options?.clientMessageId ?? null;
+    this.lastSubmittedUserEntry = undefined;
     this.activeAssistantMessageId = null;
     this.activeAssistantContent.reset();
     this.activeTurnStarted = false;
@@ -2149,14 +2174,21 @@ export class PiRpcAgentSession implements AgentSession {
     if (!entry) {
       return true;
     }
+    const turnId = this.currentTurnIdForEvent();
+    this.lastSubmittedUserEntry = { turnId, messageId: entry.id };
     const pendingSteer = this.takePendingSteerSubmission(entry.text);
     const clientMessageId = pendingSteer
       ? pendingSteer.clientMessageId
       : this.activeClientMessageId;
+    if (!pendingSteer) {
+      // Later extension follow-ups have their own session entries. Reusing the
+      // initiating client's ID would merge those rows with the original prompt.
+      this.activeClientMessageId = null;
+    }
     this.emit({
       type: "timeline",
       provider: this.provider,
-      turnId: this.currentTurnIdForEvent(),
+      turnId,
       item: {
         type: "user_message",
         text: entry.text,
@@ -2643,6 +2675,15 @@ export class PiRpcAgentSession implements AgentSession {
       return;
     }
     if (event.message.role === "custom") {
+      const parent = this.lastSubmittedUserEntry;
+      const steering = mapPiSteeringNotice(
+        event.message,
+        turnId && parent?.turnId === turnId ? parent.messageId : undefined,
+      );
+      if (steering) {
+        this.emit({ type: "timeline", provider: this.provider, turnId, item: steering });
+        return;
+      }
       const customMapping = this.extensionHost.mapCustomMessage(event.message);
       this.emitExtensionOutput(customMapping, turnId);
       const text = getUserMessageText(event.message.content);
@@ -2989,16 +3030,17 @@ export class PiRpcAgentClient implements AgentClient {
       const piModels = await runProviderRefreshActivity(context, "get_available_models", () =>
         catalogSession.getAvailableModels(null),
       );
-      // A fresh Pi session starts on the model Pi resolves from its own settings.
+      // Pi resolves the initial model from its own settings.
       const { model: configuredModel } = await runProviderRefreshActivity(
         context,
         "get_state",
         () => catalogSession.getState(),
       );
+      const defaultThinkingLevel = readPiDefaultThinkingLevel(this.runtimeSettings?.env);
       const models = piModels.map((model) => {
-        const mapped = mapPiModel(model, PI_PROVIDER);
         const isConfigured =
           model.provider === configuredModel?.provider && model.id === configuredModel?.id;
+        const mapped = mapPiModel(model, PI_PROVIDER, defaultThinkingLevel);
         if (isConfigured) mapped.isDefault = true;
         return mapped;
       });

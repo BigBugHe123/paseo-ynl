@@ -1336,15 +1336,11 @@ export const AgentControls = memo(function AgentControls({
     (modelId: string) => {
       if (activeStagedSwitch) {
         const nextModel = models?.find((candidate) => candidate.id === modelId);
-        const preferredThinking =
-          preferences.providerPreferences?.[activeStagedSwitch.provider]?.thinkingByModel?.[
-            modelId
-          ];
-        const nextThinking =
-          preferredThinking ??
-          nextModel?.defaultThinkingOptionId ??
-          nextModel?.thinkingOptions?.[0]?.id ??
-          null;
+        const nextThinking = resolveDraftThinkingOptionId(
+          modelId,
+          nextModel,
+          preferences.providerPreferences?.[activeStagedSwitch.provider]?.thinkingByModel,
+        );
         useStagedProviderSwitchStore.getState().patch(serverId, agentId, (current) => ({
           ...current,
           model: modelId,
@@ -1494,7 +1490,7 @@ export const AgentControls = memo(function AgentControls({
       if (!client || !agentProvider) {
         return;
       }
-      if (activeModelId) {
+      if (activeModelId && agentProvider !== "pi") {
         void updatePreferences((current) =>
           mergeProviderPreferences({
             preferences: current,

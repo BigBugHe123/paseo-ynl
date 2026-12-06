@@ -171,7 +171,9 @@ import type {
 import { selectedFileFromWebFile, type SelectedFile } from "@/attachments/selected-file";
 import { resolveComposerAttachmentSubmitFormat } from "@/composer/attachments/submit";
 import { ComposerInputProvider, type ComposerInput } from "@/composer/session";
-import type { ComposerFocusOptions } from "@/composer/model";
+import { ComposerModelProvider, type ComposerFocusOptions } from "@/composer/model";
+import { agentComposer } from "@/composer/agent-composer";
+import { PluginComposerItems, usePluginComposerItemCount } from "@/plugins/composer-items";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { insertAtSelection } from "@/composer/insert-text";
 import { composerWorkspaceAttachment } from "@/composer/attachments/workspace";
@@ -2687,6 +2689,38 @@ function ComposerContentImpl({
     t,
   ]);
 
+  const hasSendItems = usePluginComposerItemCount(serverId, "send") > 0;
+  const hasAboveItems = usePluginComposerItemCount(serverId, "above") > 0;
+  const placedItemsComposer =
+    agentId && hasAgent && mode.showAgentControls && (hasSendItems || hasAboveItems)
+      ? agentComposer(serverId, agentId)
+      : null;
+  const sendActions = useMemo(() => {
+    if (!placedItemsComposer || !hasSendItems || !isAgentRunning || isComposerLocked) return null;
+    return (
+      <ComposerInputProvider value={composerInput}>
+        <ComposerModelProvider value={placedItemsComposer}>
+          <PluginComposerItems serverId={serverId} surface="toolbar" placement="send" />
+        </ComposerModelProvider>
+      </ComposerInputProvider>
+    );
+  }, [
+    composerInput,
+    hasSendItems,
+    isAgentRunning,
+    isComposerLocked,
+    placedItemsComposer,
+    serverId,
+  ]);
+  const aboveInput =
+    placedItemsComposer && hasAboveItems ? (
+      <ComposerInputProvider value={composerInput}>
+        <ComposerModelProvider value={placedItemsComposer}>
+          <PluginComposerItems serverId={serverId} surface="toolbar" placement="above" />
+        </ComposerModelProvider>
+      </ComposerInputProvider>
+    ) : null;
+
   const messageInputNode = (
     <RenderProfile id="MessageInput">
       <StableMessageInput
@@ -2721,6 +2755,7 @@ function ComposerContentImpl({
         beforeVoiceContent={beforeVoiceContent}
         voiceModeContent={voiceModeContent}
         activeActionContent={activeActionContent}
+        sendActions={sendActions}
         voiceServerId={serverId}
         voiceAgentId={agentId}
         isAgentRunning={isAgentRunning}
@@ -2777,6 +2812,7 @@ function ComposerContentImpl({
                 onError={handleQueueError}
               />
             ) : null}
+            {aboveInput}
             {isFullscreen ? null : stagedSwitchBannerNode}
             {!isFullscreen && sendErrorNode}
 

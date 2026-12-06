@@ -1,3 +1,9 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { gotoAppShell } from "../support/helpers/app";
+import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-approval";
+import { pluginRequirements } from "../support/helpers/plugin-fixture";
 import { expect, test } from "../support/fixtures";
 import { expectAgentIdle } from "../support/helpers/agent-stream";
 import {
@@ -5,9 +11,11 @@ import {
   cancelAgent,
   composerLocator,
   configureComposerQueueSend,
+  enterComposerFullscreen,
   expectAttachmentPill,
   expectComposerDraft,
   expectComposerVisible,
+  exitComposerFullscreen,
   fillComposerDraft,
   sendDraftToQueue,
 } from "../support/helpers/composer";
@@ -100,6 +108,80 @@ test.describe("Composer queue", () => {
       await expect(queuePausedNotice(page)).toHaveCount(0);
     } finally {
       await agent.cleanup();
+    }
+  });
+
+  test("keeps pending rows above the input and all send actions visible in a narrow composer", async ({
+    page,
+  }) => {
+    const agent = await seedAgentWithOpenTurn({ repoPrefix: "queue-slots-", title: "Queue slots" });
+    const directory = await mkdtemp(path.join(tmpdir(), "paseo-queue-slots-"));
+    const id = "queue-slots-e2e";
+    const previous = await agent.client.getDaemonConfig();
+    try {
+      await writeFile(
+        path.join(directory, "paseo-plugin.json"),
+        JSON.stringify({ id, requirements: pluginRequirements }),
+      );
+      await writeFile(
+        path.join(directory, "index.client.tsx"),
+        `
+import { useComposer } from "@getpaseo/plugin/client";
+import { Pressable, Text, View } from "react-native";
+function Pending() {
+  return <View role="list" aria-label="Pending messages">
+    <View role="listitem"><Text>Append · Pending text</Text></View>
+  </View>;
+}
+function Actions() {
+  const composer = useComposer();
+  if (!composer.prompt.trim()) return null;
+  return <View style={{ flexDirection: "row", flexWrap: "wrap", flexShrink: 1 }}>
+    {["Queue text", "Append text", "Steer text"].map((label) => <Pressable key={label} accessibilityRole="button"><Text>{label}</Text></Pressable>)}
+  </View>;
+}
+export default function contribute(client) {
+  client.addComposerItem({ id: "pending", placement: "above", Component: Pending });
+  client.addComposerItem({ id: "actions", placement: "send", Component: Actions });
+  return () => {};
+}
+`,
+      );
+      await agent.client.patchDaemonConfig({ pluginsEnabled: true });
+      await agent.client.installDirectoryPlugin(directory);
+      await page.setViewportSize({ width: 500, height: 800 });
+      await gotoAppShell(page);
+      await approveClientPluginsInUi(page, [id]);
+      await openAgentRoute(page, agent);
+      const pending = page
+        .getByRole("list", { name: "Pending messages" })
+        .getByRole("listitem")
+        .filter({ hasText: "Pending text" });
+      await expect(pending).toBeVisible();
+      const rowBounds = await pending.boundingBox();
+      const inputBounds = await composerLocator(page).boundingBox();
+      expect(rowBounds && inputBounds && rowBounds.y + rowBounds.height <= inputBounds.y).toBe(
+        true,
+      );
+      await expect(page.getByRole("button", { name: "Steer text", exact: true })).toHaveCount(0);
+      await fillComposerDraft(page, "First line\nSecond line\nThird line");
+      for (const name of ["Queue text", "Append text", "Steer text"]) {
+        await expect(page.getByRole("button", { name, exact: true })).toBeInViewport();
+      }
+      await enterComposerFullscreen(page);
+      const fullscreen = page.getByTestId("composer-fullscreen");
+      for (const name of ["Queue text", "Append text", "Steer text"]) {
+        await expect(fullscreen.getByRole("button", { name, exact: true })).toBeInViewport();
+      }
+      await exitComposerFullscreen(page);
+      await agent.finishTurn();
+      await expectAgentIdle(page);
+      await expect(page.getByRole("button", { name: "Steer text", exact: true })).toHaveCount(0);
+    } finally {
+      await agent.client.removePlugin(id);
+      await agent.client.patchDaemonConfig({ pluginsEnabled: previous.config.pluginsEnabled });
+      await agent.cleanup();
+      await rm(directory, { recursive: true, force: true });
     }
   });
 

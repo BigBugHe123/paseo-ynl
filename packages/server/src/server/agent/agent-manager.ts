@@ -7298,7 +7298,17 @@ export class AgentManager {
 
     flags.shouldDispatchEvent = false;
     flags.shouldNotifyWaiters = false;
-    for (const item of projectAgentMessages(event.item)) {
+    let incoming = event.item;
+    if (incoming.type === "notification" && incoming.steering?.promptMessageId) {
+      const { promptMessageId } = incoming.steering;
+      const { rows } = await this.timeline.readPrompts({ agentId: agent.id });
+      const prompt = rows.findLast((row) => row.providerMessageId === promptMessageId);
+      const displayId = prompt?.item.type === "user_message" ? prompt.item.messageId : undefined;
+      if (displayId && displayId !== promptMessageId) {
+        incoming = { ...incoming, steering: { ...incoming.steering, promptMessageId: displayId } };
+      }
+    }
+    for (const item of projectAgentMessages(incoming)) {
       if (
         item.type === "user_message" &&
         item.clientMessageId &&

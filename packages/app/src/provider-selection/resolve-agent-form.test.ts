@@ -1,3 +1,4 @@
+import { parseFormPreferences } from "@/create-agent-preferences/preferences";
 import { describe, expect, it } from "vitest";
 import {
   resolveAgentForm,
@@ -158,6 +159,37 @@ describe("remembered model availability", () => {
       "remote/model",
     );
   });
+});
+
+it("uses the global Pi thinking default instead of a saved model preference", () => {
+  const model: AgentModelDefinition = {
+    provider: "pi",
+    id: "test/model",
+    label: "Test",
+    thinkingOptions: [
+      { id: "low", label: "Low" },
+      { id: "high", label: "High" },
+    ],
+    defaultThinkingOptionId: "high",
+  };
+  const preferences = parseFormPreferences({
+    provider: "pi",
+    providerPreferences: {
+      pi: { model: model.id, thinkingByModel: { [model.id]: "low" } },
+    },
+  });
+  const resolve = (thinkingOptionId?: string) =>
+    resolveFormState(
+      { provider: "pi", model: model.id, thinkingOptionId },
+      preferences,
+      [model],
+      INITIAL_USER_MODIFIED,
+      makeState().form,
+      new Map(),
+    ).thinkingOptionId;
+
+  expect(resolve()).toBe("high");
+  expect(resolve("low")).toBe("low");
 });
 
 describe("model aliases", () => {

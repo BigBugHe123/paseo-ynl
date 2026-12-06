@@ -69,6 +69,8 @@ export interface PluginComposerItemProps extends PluginHostProps {}
 export interface PluginComposerItemContribution {
   id: string;
   Component: ComponentType<PluginComposerItemProps>;
+  /** Overrides the default composer toolbar placement for existing agents. */
+  placement?: "send" | "above";
 }
 
 const PluginComposerContext = createContext<PluginComposer | null>(null);

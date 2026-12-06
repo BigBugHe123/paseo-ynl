@@ -2423,6 +2423,29 @@ describe("turn lifecycle events", () => {
 });
 
 describe("notification timeline items", () => {
+  it("retains the prompt association on a steering notification", () => {
+    const steering = { promptMessageId: "prompt-entry" };
+    const items = hydrateStreamState(
+      [
+        {
+          timestamp: new Date("2026-07-26T10:00:00.000Z"),
+          event: {
+            type: "timeline",
+            provider: "pi",
+            item: {
+              type: "notification",
+              level: "info",
+              message: "Focus on the tests",
+              steering,
+            },
+          },
+        },
+      ],
+      { source: "canonical" },
+    );
+    expect(items).toEqual([expect.objectContaining({ kind: "notification", steering })]);
+  });
+
   it("maps notification items to activity log entries with the matching level", () => {
     const timestamp = new Date("2026-07-26T10:00:00.000Z");
     const state = hydrateStreamState(

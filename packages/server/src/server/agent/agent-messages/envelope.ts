@@ -300,7 +300,9 @@ export function projectAgentMessages(item: AgentTimelineItem): AgentTimelineItem
   if (item.type !== "user_message") return [item];
   const messages = parseAgentMessages(item.text);
   if (!messages) return [item];
-  return messages.map((message) => projectAgentMessage(item, message));
+  const batchId =
+    messages.filter((message) => !message.source).length > 1 ? messages[0]?.id : undefined;
+  return messages.map((message) => projectAgentMessage(item, message, batchId));
 }
 
 const AGENT_MESSAGE_CALL = "paseo-agent-message:";
@@ -323,10 +325,16 @@ export function projectedMessageIds(item: AgentTimelineItem): string[] {
 function projectAgentMessage(
   item: Extract<AgentTimelineItem, { type: "user_message" }>,
   message: AgentMessage,
+  batchId?: string,
 ): AgentTimelineItem {
   const { source } = message;
   if (!source) {
-    return { ...item, text: message.text, clientMessageId: message.id };
+    return {
+      ...item,
+      text: message.text,
+      clientMessageId: message.id,
+      ...(batchId ? { batchId } : {}),
+    };
   }
   switch (source.kind) {
     case "schedule":

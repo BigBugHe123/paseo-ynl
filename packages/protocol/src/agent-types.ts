@@ -444,6 +444,7 @@ export type AgentTimelineItem =
   | {
       type: "user_message";
       text: string;
+      batchId?: string;
       messageId?: string;
       clientMessageId?: string;
       images?: UploadedImage[];
@@ -457,6 +458,7 @@ export type AgentTimelineItem =
       type: "notification";
       level: "info" | "warning" | "error";
       message: string;
+      steering?: { promptMessageId?: string };
     }
   | CompactionTimelineItem
   | PluginTimelineItem

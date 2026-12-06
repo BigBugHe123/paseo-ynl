@@ -196,6 +196,7 @@ export interface MessageInputProps {
   voiceModeContent?: React.ReactNode;
   /** Primary action to render when the agent is active and the composer has no sendable content. */
   activeActionContent?: React.ReactNode;
+  sendActions?: React.ReactNode;
   voiceServerId?: string;
   voiceAgentId?: string;
   /** When true and there's sendable content, calls onQueue instead of onSubmit */
@@ -2202,6 +2203,17 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         sendTooltipLabel,
       ],
     );
+    const fullscreenSend = useMemo(() => {
+      if (!props.sendActions) return sendButton;
+      return (
+        <View
+          style={[styles.rightButtonGroup, styles.wrappedSendActions, styles.fullscreenSendActions]}
+        >
+          {sendButton}
+          {props.sendActions}
+        </View>
+      );
+    }, [props.sendActions, sendButton]);
     const textSurface = useMemo(
       () => (
         <RenderProfile id="ComposerTextSurface">
@@ -2320,7 +2332,12 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
 
             {/* Right: dictation, then the trailing action (voice mode, send or stop) */}
             {!isFullscreen && (
-              <View style={styles.rightButtonGroup}>
+              <View
+                style={[
+                  styles.rightButtonGroup,
+                  !isCompact && Boolean(props.sendActions) && styles.wrappedSendActions,
+                ]}
+              >
                 {beforeVoiceContent}
                 <VoiceButtonTooltip
                   visible={mode.showVoice}
@@ -2335,13 +2352,18 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
                   dictationToggleKeys={dictationToggleKeys}
                 />
                 <View style={styles.trailingDisc}>{sendButton}</View>
+                {!isCompact ? props.sendActions : null}
               </View>
             )}
           </View>
+          {!isFullscreen && isCompact && props.sendActions ? (
+            <View style={styles.compactSendActions}>{props.sendActions}</View>
+          ) : null}
         </>
       ),
       [
         buttonRowStyle,
+        isCompact,
         isFullscreen,
         mode.showAttachments,
         isConnected,
@@ -2365,6 +2387,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         voiceMuteToggleKeys,
         dictationToggleKeys,
         sendButton,
+        props.sendActions,
       ],
     );
     const voiceOverlay = useMemo(
@@ -2438,7 +2461,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           controlSizing={controlSizing}
           surface={textSurface}
           toolbar={toolbar}
-          send={sendButton}
+          send={fullscreenSend}
           error={props.submissionError}
           onExit={exitFullscreen}
           inputWrapperRef={inputWrapperRef}
@@ -2583,12 +2606,20 @@ const styles = StyleSheet.create((theme: Theme) => ({
     alignItems: "center",
     gap: TOOLBAR_CONTROL_GAP,
   },
+  compactSendActions: { alignItems: "flex-end" },
   rightButtonGroup: {
     flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: TOOLBAR_CONTROL_GAP,
   },
+  wrappedSendActions: {
+    flexShrink: 1,
+    minWidth: 0,
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+  },
+  fullscreenSendActions: { alignSelf: "stretch" },
   // Touch-sized the row's highlights touch, but the disc is always painted, so a pressed neighbour
   // keeps clear of it instead of merging with it.
   trailingDisc: {

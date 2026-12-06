@@ -156,6 +156,7 @@ export interface UserMessageItem {
   kind: "user_message";
   id: string;
   clientMessageId?: string;
+  batchId?: string;
   messageId?: string;
   turnId?: string;
   timelineCursor?: TimelinePosition;
@@ -168,6 +169,7 @@ export interface UserMessageItem {
 export interface UserMessageInput {
   id?: string;
   clientMessageId?: string;
+  batchId?: string;
   messageId?: string;
   turnId?: string;
   timelineCursor?: TimelinePosition;
@@ -187,6 +189,7 @@ export function createUserMessage(input: UserMessageInput): UserMessageItem {
     id,
     ...(input.clientMessageId ? { clientMessageId: input.clientMessageId } : {}),
     ...(input.messageId ? { messageId: input.messageId } : {}),
+    ...(input.batchId ? { batchId: input.batchId } : {}),
     ...(input.turnId ? { turnId: input.turnId } : {}),
     ...(input.timelineCursor ? { timelineCursor: input.timelineCursor } : {}),
     text: input.text,
@@ -303,6 +306,20 @@ interface UserMessageProductionResult {
   matched: boolean;
 }
 
+function sameUserMessagePresentation(existing: UserMessageItem, merged: UserMessageItem): boolean {
+  return (
+    existing.id === merged.id &&
+    existing.clientMessageId === merged.clientMessageId &&
+    existing.messageId === merged.messageId &&
+    existing.batchId === merged.batchId &&
+    existing.timelineCursor === merged.timelineCursor &&
+    existing.text === merged.text &&
+    existing.timestamp === merged.timestamp &&
+    existing.images === merged.images &&
+    existing.attachments === merged.attachments
+  );
+}
+
 function produceUserMessage(
   items: StreamItem[],
   incoming: UserMessageItem,
@@ -336,18 +353,10 @@ function produceUserMessage(
     images: presentation.images ?? fallback.images,
     clientMessageId: incoming.clientMessageId ?? existing.clientMessageId,
     messageId: incoming.messageId ?? existing.messageId,
+    batchId: incoming.batchId ?? existing.batchId,
     ...advanceTimelinePosition(existing.timelineCursor, incoming.timelineCursor),
   });
-  if (
-    existing.id === merged.id &&
-    existing.clientMessageId === merged.clientMessageId &&
-    existing.messageId === merged.messageId &&
-    existing.timelineCursor === merged.timelineCursor &&
-    existing.text === merged.text &&
-    existing.timestamp === merged.timestamp &&
-    existing.images === merged.images &&
-    existing.attachments === merged.attachments
-  ) {
+  if (sameUserMessagePresentation(existing, merged)) {
     return { items, index, message: existing, matched: true };
   }
   const next = [...items];
@@ -955,6 +964,7 @@ export interface NotificationItem {
   timestamp: Date;
   level: NotificationLevel;
   message: string;
+  steering?: { promptMessageId?: string };
 }
 
 export interface CompactionItem {
@@ -1085,6 +1095,7 @@ function appendUserMessage(
   timelineCursor?: TimelinePosition,
   turnId?: string,
   images?: UserMessageImageAttachment[],
+  batchId?: string,
 ): StreamItem[] {
   const { chunk, hasContent } = normalizeChunk(text);
   const hasImages = Boolean(images && images.length > 0);
@@ -1097,6 +1108,7 @@ function appendUserMessage(
     id: clientMessageId || messageId || createUniqueTimelineId(state, "user", chunkSeed, timestamp),
     clientMessageId,
     messageId,
+    batchId,
     timelineCursor,
     turnId,
     text: chunk,
@@ -1815,6 +1827,7 @@ function reduceTimelineEvent(
         timelineCursor,
         event.turnId,
         toDaemonUploadedImageAttachments(item.images),
+        item.batchId,
       );
     case "assistant_message":
       return appendAssistantMessage(
@@ -1862,6 +1875,7 @@ function reduceTimelineEvent(
         timestamp,
         level: item.level,
         message: item.message,
+        ...(item.steering ? { steering: item.steering } : {}),
       };
       return appendNotification(state, notification);
     }
@@ -2191,6 +2205,7 @@ function buildCanonicalUserMessage(params: {
       item.messageId ||
       createUniqueTimelineId([...tail, ...head], "user", fallbackKey, timestamp),
     messageId: item.messageId,
+    batchId: item.batchId,
     clientMessageId: item.clientMessageId,
     turnId,
     timelineCursor,

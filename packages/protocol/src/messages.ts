@@ -861,6 +861,7 @@ export const AgentTimelineItemPayloadSchema: z.ZodType<AgentTimelineItem, unknow
   z.object({
     type: z.literal("user_message"),
     text: z.string(),
+    batchId: z.string().optional(),
     messageId: z.string().optional(),
     clientMessageId: z.string().optional(),
     images: z.array(UploadedImageSchema).optional(),
@@ -895,6 +896,7 @@ export const AgentTimelineItemPayloadSchema: z.ZodType<AgentTimelineItem, unknow
     type: z.literal("notification"),
     level: z.enum(["info", "warning", "error"]),
     message: z.string(),
+    steering: z.object({ promptMessageId: z.string().optional() }).optional(),
   }),
   z.object({
     type: z.literal("compaction"),

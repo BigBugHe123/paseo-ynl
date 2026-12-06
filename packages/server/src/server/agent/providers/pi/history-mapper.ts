@@ -45,6 +45,22 @@ export interface PiHistoryMapperHooks {
   ) => ToolCallDetail | null;
 }
 
+export function mapPiSteeringNotice(
+  message: Extract<PiAgentMessage, { role: "custom" }>,
+  promptMessageId?: string,
+): Extract<AgentTimelineItem, { type: "notification" }> | null {
+  if (message.customType !== "paseo-pi-steering") return null;
+  const text = getUserMessageText(message.content);
+  return text
+    ? {
+        type: "notification",
+        level: "info",
+        message: text,
+        steering: promptMessageId ? { promptMessageId } : {},
+      }
+    : null;
+}
+
 function isTextContentBlock(block: unknown): block is PiTextContent {
   return (
     typeof block === "object" &&
@@ -137,6 +153,8 @@ export class PiHistoryMapper {
   private mapCustomMessage(
     message: Extract<PiAgentMessage, { role: "custom" }>,
   ): AgentStreamEvent[] {
+    const steering = mapPiSteeringNotice(message, this.userEntries[this.userIndex - 1]?.id);
+    if (steering) return [{ type: "timeline", provider: this.provider, item: steering }];
     const extensionMapping = this.extensionHost.mapCustomMessage(message);
     const extensionEvents = this.extensionEvents(extensionMapping);
     if (message.display === false) return extensionEvents;

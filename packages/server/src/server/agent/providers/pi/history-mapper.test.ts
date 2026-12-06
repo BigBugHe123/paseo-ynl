@@ -21,6 +21,30 @@ async function collectHistory(
 }
 
 describe("Pi history mapper", () => {
+  test("replays steering between reply segments as a notice", async () => {
+    const events = await collectHistory(
+      [
+        { role: "user", content: "Original request" },
+        {
+          role: "custom",
+          customType: "paseo-pi-steering",
+          content: "Focus on the tests",
+          display: false,
+        },
+      ],
+      [{ id: "entry-original", text: "Original request" }],
+    );
+    expect(events.map((event) => event.item)).toEqual([
+      { type: "user_message", text: "Original request", messageId: "entry-original" },
+      {
+        type: "notification",
+        level: "info",
+        message: "Focus on the tests",
+        steering: { promptMessageId: "entry-original" },
+      },
+    ]);
+  });
+
   test("renders visible custom messages as completed tools and hides private context", async () => {
     const events = await collectHistory([
       {
