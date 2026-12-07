@@ -52,6 +52,8 @@ done
 
 在服务器上执行：
 npm install -g ./*.tgz  #安装所有包
+#添加paseo命令行：export PATH="$(npm prefix -g)/bin:$PATH"
+
 
 paseo daemon config set features.webUi.enabled true  #是否开启内置ui，就是直接连接他就行，他自带web前端
 paseo daemon config set daemon.listen 127.0.0.1:6767    #设置监听端口和ip
@@ -61,7 +63,7 @@ paseo daemon start  #启动
 
 
 管理会话：
-
+项目源码那使用： npm run cli -- 开头，比如：npm run cli -- --host 127.0.0.1:6768 agent delete --all
 # 查看会话，包括已归档的记录
 paseo --host 127.0.0.1:6767 ls -a -g
 
