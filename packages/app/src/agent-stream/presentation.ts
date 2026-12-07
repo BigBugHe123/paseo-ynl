@@ -1,4 +1,5 @@
 import { isTurnBoundary } from "./turn-membership";
+import { presentUserPrompts } from "./user-prompt-presentation";
 import type { ChatDisplay } from "@/hooks/use-settings";
 import type { TimelineItemTransform } from "@/plugins/timeline/model";
 import { projectPluginTimelineItems } from "@/plugins/timeline/projection";
@@ -35,6 +36,7 @@ interface PresentationInput {
 export interface StreamPresentation extends ToolCallDetailProjection {
   turns: Omit<TurnCollapse, "tail">;
   readingRowReplacements: ReadingRowReplacements;
+  steeringByPrompt: ReturnType<typeof presentUserPrompts>["steeringByPrompt"];
 }
 
 function groupedRowHosts(
@@ -95,7 +97,7 @@ export function createStreamPresentation() {
 
   let historySource: StreamItem[] | undefined;
   let historyTransform: TimelineItemTransform | undefined;
-  let historyRows: StreamItem[] = [];
+  let history = presentUserPrompts([]);
   let preparedTail: StreamItem[] | undefined;
   let preparedAutoExpandReasoning: boolean | undefined;
   let preparedLevel: ToolCallDetailLevel | undefined;
@@ -130,7 +132,7 @@ export function createStreamPresentation() {
   function collapse(
     projection: ToolCallDetailProjection,
     input: PresentationInput,
-  ): Omit<StreamPresentation, "readingRowReplacements"> {
+  ): ToolCallDetailProjection & { turns: StreamPresentation["turns"] } {
     if (input.display !== "collapseTurns") {
       return { ...projection, turns: NO_COLLAPSED_TURNS };
     }
@@ -185,12 +187,15 @@ export function createStreamPresentation() {
     const level: ToolCallDetailLevel = input.display === "full" ? "detailed" : "overview";
     // Retained history is not reprojected or regrouped on each live text update.
     if (historySource !== input.tail || historyTransform !== input.transform) {
-      historyRows = projectPluginTimelineItems(input.tail, input.transform).flatMap<StreamItem>(
-        (item) => presentRows(item),
-      );
+      const historyRows = projectPluginTimelineItems(
+        input.tail,
+        input.transform,
+      ).flatMap<StreamItem>((item) => presentRows(item));
+      history = presentUserPrompts(historyRows);
       historySource = input.tail;
       historyTransform = input.transform;
     }
+    const { tail: historyRows, steeringByPrompt, hostIdByNote } = history;
     const head: StreamItem[] = [];
     for (const item of projectPluginTimelineItems(input.head, input.transform, "streaming")) {
       const blocks = presentRows(item);
@@ -227,10 +232,12 @@ export function createStreamPresentation() {
     const retainedGroupHosts = historyGroupHosts;
     return {
       ...result,
+      steeringByPrompt,
       readingRowReplacements: {
         get(id) {
           if (result.turns.nestedItemIds.has(id)) return undefined;
-          const groupHost = liveGroupHosts.get(id) ?? retainedGroupHosts.get(id) ?? id;
+          const groupHost =
+            liveGroupHosts.get(id) ?? retainedGroupHosts.get(id) ?? hostIdByNote.get(id) ?? id;
           return (
             result.turns.hostIdByHiddenRowId.get(id) ??
             result.turns.hostIdByHiddenRowId.get(groupHost) ??

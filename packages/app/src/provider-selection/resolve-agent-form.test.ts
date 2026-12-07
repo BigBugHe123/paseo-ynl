@@ -1,4 +1,4 @@
-import { parseFormPreferences } from "@/create-agent-preferences/preferences";
+import { mergeCreateAgentSelectionPreferences } from "@/create-agent-preferences/preferences";
 import { describe, expect, it } from "vitest";
 import {
   resolveAgentForm,
@@ -161,7 +161,7 @@ describe("remembered model availability", () => {
   });
 });
 
-it("uses the global Pi thinking default instead of a saved model preference", () => {
+it("uses the Pi catalog default for a new draft and keeps explicit draft selections", () => {
   const model: AgentModelDefinition = {
     provider: "pi",
     id: "test/model",
@@ -172,12 +172,13 @@ it("uses the global Pi thinking default instead of a saved model preference", ()
     ],
     defaultThinkingOptionId: "high",
   };
-  const preferences = parseFormPreferences({
+  const preferences = mergeCreateAgentSelectionPreferences({
+    preferences: {},
     provider: "pi",
-    providerPreferences: {
-      pi: { model: model.id, thinkingByModel: { [model.id]: "low" } },
-    },
+    modelId: model.id,
+    thinkingOptionId: "low",
   });
+  expect(preferences.providerPreferences?.pi).toEqual({ model: model.id });
   const resolve = (thinkingOptionId?: string) =>
     resolveFormState(
       { provider: "pi", model: model.id, thinkingOptionId },

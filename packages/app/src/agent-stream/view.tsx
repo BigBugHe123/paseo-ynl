@@ -76,7 +76,6 @@ import {
 } from "@/components/user-message/expansion-context";
 import { ToolCallSheetProvider } from "@/components/tool-call-sheet";
 import { createStreamPresentation } from "./presentation";
-import { presentUserPrompts } from "./user-prompt-presentation";
 import { OverviewToolCallGroupView } from "@/tool-calls/detail-level/overview/view";
 import { IndentRail } from "@/components/indent-rail";
 import { TurnSummaryLine } from "./turn-collapse/summary-line";
@@ -531,10 +530,6 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
     // When isActive flips back to true, the context change triggers a re-render and
     // the component reads the current (fresh) streamItems/streamHead from props.
     const effectiveStreamItems = useRetainedValue(streamItems, isActive);
-    const { tail, steeringByPrompt } = useMemo(
-      () => presentUserPrompts(effectiveStreamItems),
-      [effectiveStreamItems],
-    );
     const effectiveStreamHead = useRetainedValue(streamHead, isActive);
     const effectiveTurnPresentation = useRetainedValue(turnPresentation, isActive);
     const isTurnActive = effectiveTurnPresentation.isActive;
@@ -542,7 +537,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
     const presentation = useMemo(
       () =>
         presentStream({
-          tail,
+          tail: effectiveStreamItems,
           head: effectiveStreamHead ?? EMPTY_STREAM_HEAD,
           transform: transformTimelineItem,
           display: chatDisplay,
@@ -553,7 +548,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         }),
       [
         presentStream,
-        tail,
+        effectiveStreamItems,
         effectiveStreamHead,
         transformTimelineItem,
         chatDisplay,
@@ -733,6 +728,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         0,
     );
 
+    const { steeringByPrompt } = presentation;
     const renderUserMessageItem = useCallback(
       (layoutItem: StreamLayoutItem, item: Extract<StreamItem, { kind: "user_message" }>) => {
         const canRewindPrompt = isPromptInActiveSegment(item.timelineCursor, activeSegmentStartSeq);
@@ -765,7 +761,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
             {steering.map((note) => (
               <View key={note.id} style={stylesheet.steeringNote}>
                 <Text selectable style={stylesheet.steeringText}>
-                  {note.text}
+                  {note.message}
                 </Text>
               </View>
             ))}

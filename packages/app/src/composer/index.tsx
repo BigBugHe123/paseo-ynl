@@ -2691,12 +2691,22 @@ function ComposerContentImpl({
 
   const hasSendItems = usePluginComposerItemCount(serverId, "send") > 0;
   const hasAboveItems = usePluginComposerItemCount(serverId, "above") > 0;
+  const showPlacedItems =
+    hasAgent &&
+    mode.showAgentControls &&
+    !readOnly &&
+    resolveAgentControlsMode(agentControls) !== "draft";
   const placedItemsComposer =
-    agentId && hasAgent && mode.showAgentControls && (hasSendItems || hasAboveItems)
-      ? agentComposer(serverId, agentId)
-      : null;
+    showPlacedItems && (hasSendItems || hasAboveItems) ? agentComposer(serverId, agentId) : null;
   const sendActions = useMemo(() => {
-    if (!placedItemsComposer || !hasSendItems || !isAgentRunning || isComposerLocked) return null;
+    if (
+      !placedItemsComposer ||
+      !hasSendItems ||
+      !isConnected ||
+      !isAgentRunning ||
+      isComposerLocked
+    )
+      return null;
     return (
       <ComposerInputProvider value={composerInput}>
         <ComposerModelProvider value={placedItemsComposer}>
@@ -2709,6 +2719,7 @@ function ComposerContentImpl({
     hasSendItems,
     isAgentRunning,
     isComposerLocked,
+    isConnected,
     placedItemsComposer,
     serverId,
   ]);

@@ -3329,7 +3329,7 @@ describe("PiRpcAgentSession steering", () => {
         type: "notification",
         level: "info",
         message: "Guide the reply",
-        steering: { promptMessageId: "entry-original" },
+        steering: { promptMessageId: "client-original" },
       },
       { type: "user_message", text: "This was appended", messageId: "entry-follow-up" },
     ]);

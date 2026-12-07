@@ -127,17 +127,7 @@ export const DEFAULT_FORM_PREFERENCES: FormPreferences = {};
 
 export function parseFormPreferences(value: unknown): FormPreferences {
   const result = StoredFormPreferencesSchema.safeParse(value);
-  if (!result.success) return DEFAULT_FORM_PREFERENCES;
-
-  const { providerPreferences } = result.data;
-  const pi = providerPreferences?.pi;
-  if (!pi?.thinkingByModel) return result.data;
-
-  const { thinkingByModel: _thinkingByModel, ...piPreferences } = pi;
-  return {
-    ...result.data,
-    providerPreferences: { ...providerPreferences, pi: piPreferences },
-  };
+  return result.success ? result.data : DEFAULT_FORM_PREFERENCES;
 }
 
 function mergeDefinedRecord<T>(

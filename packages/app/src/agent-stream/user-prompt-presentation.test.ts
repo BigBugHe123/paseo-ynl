@@ -29,18 +29,24 @@ const steering: NotificationItem = {
 };
 
 describe("user prompt presentation", () => {
-  it("shows one prompt with two paragraphs and attaches guidance to that prompt", () => {
-    const { tail, steeringByPrompt } = presentUserPrompts([first, second, steering]);
-    expect(tail).toEqual([{ ...first, text: "First\n\nSecond" }]);
-    expect(steeringByPrompt.get(first.id)).toEqual([{ id: "steer", text: "Guidance" }]);
+  it("attaches guidance to the referenced prompt and preserves both prompts' identities", () => {
+    const { tail, steeringByPrompt, hostIdByNote } = presentUserPrompts([first, second, steering]);
+    expect(tail).toEqual([first, second]);
+    expect(steeringByPrompt.get(second.id)).toEqual([steering]);
+    expect(hostIdByNote.get(steering.id)).toBe(second.id);
   });
 
-  it("keeps independent prompts separate within a turn", () => {
-    const prompts = [
-      { ...first, batchId: undefined },
-      { ...second, batchId: undefined },
-    ];
-    expect(presentUserPrompts(prompts).tail).toBe(prompts);
+  it("uses the client ID of a projected prompt", () => {
+    const prompt = { ...second, clientMessageId: "client-second", messageId: "provider-batch" };
+    const note = { ...steering, steering: { promptMessageId: "client-second" } };
+    expect(presentUserPrompts([first, prompt, note]).steeringByPrompt.get(prompt.id)).toEqual([
+      note,
+    ]);
+  });
+
+  it("does not attach guidance to a different prompt in the same turn", () => {
+    const items = [first, steering];
+    expect(presentUserPrompts(items).tail).toBe(items);
   });
 
   it("keeps orphaned guidance visible when the corresponding prompt is unavailable", () => {

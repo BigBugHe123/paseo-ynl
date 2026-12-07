@@ -26,8 +26,9 @@ export function getGapBetweenStreamItems(
     return 0;
   }
 
-  if (isUserMessageItem(item) && isUserMessageItem(belowItem)) {
-    return SPACING[1];
+  if (item.kind === "user_message" && belowItem.kind === "user_message") {
+    const sameBatch = item.batchId !== undefined && item.batchId === belowItem.batchId;
+    return sameBatch ? 0 : SPACING[1];
   }
   if (isUserMessageItem(item)) {
     return SPACING[4];

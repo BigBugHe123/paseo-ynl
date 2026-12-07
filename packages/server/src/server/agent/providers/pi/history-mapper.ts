@@ -1,3 +1,4 @@
+import { parseAgentMessages } from "../../agent-messages/envelope.js";
 import { mapCustomMessageToToolCall } from "../custom-message.js";
 import type {
   AgentMetric,
@@ -45,6 +46,17 @@ export interface PiHistoryMapperHooks {
   ) => ToolCallDetail | null;
 }
 
+/** The projected human prompt associated with a Pi user entry. */
+export function piPromptMessageId(input: {
+  text: string;
+  entryId?: string;
+  clientMessageId?: string | null;
+}): string | undefined {
+  const messages = parseAgentMessages(input.text);
+  if (messages) return messages.findLast((message) => message.source === null)?.id;
+  return input.clientMessageId ?? input.entryId;
+}
+
 export function mapPiSteeringNotice(
   message: Extract<PiAgentMessage, { role: "custom" }>,
   promptMessageId?: string,
@@ -89,6 +101,7 @@ export class PiHistoryMapper {
   private readonly pendingToolCalls = new Map<string, PiTrackedToolCall>();
   private readonly hydrations: Promise<AgentStreamEvent[]>[] = [];
   private userIndex = 0;
+  private promptMessageId: string | undefined;
   private assistantIndex = 0;
   private customIndex = 0;
 
@@ -132,11 +145,9 @@ export class PiHistoryMapper {
 
   private mapUserMessage(message: Extract<PiAgentMessage, { role: "user" }>): AgentStreamEvent[] {
     const text = getUserMessageText(message.content);
-    this.userIndex += 1;
-    if (!text) {
-      return [];
-    }
-    const userEntry = this.userEntries[this.userIndex - 1];
+    const userEntry = this.userEntries[this.userIndex++];
+    this.promptMessageId = piPromptMessageId({ text, entryId: userEntry?.id });
+    if (!text) return [];
     return [
       {
         type: "timeline",
@@ -153,7 +164,7 @@ export class PiHistoryMapper {
   private mapCustomMessage(
     message: Extract<PiAgentMessage, { role: "custom" }>,
   ): AgentStreamEvent[] {
-    const steering = mapPiSteeringNotice(message, this.userEntries[this.userIndex - 1]?.id);
+    const steering = mapPiSteeringNotice(message, this.promptMessageId);
     if (steering) return [{ type: "timeline", provider: this.provider, item: steering }];
     const extensionMapping = this.extensionHost.mapCustomMessage(message);
     const extensionEvents = this.extensionEvents(extensionMapping);

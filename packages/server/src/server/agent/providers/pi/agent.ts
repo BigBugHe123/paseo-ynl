@@ -5,6 +5,7 @@ import {
 } from "../message-content-stream.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve as resolvePath } from "node:path";
 import type { Logger } from "pino";
@@ -78,6 +79,7 @@ import {
 import {
   getUserMessageText,
   mapPiSteeringNotice,
+  piPromptMessageId,
   streamPiHistory,
   type PiCapturedUserMessageEntry,
 } from "./history-mapper.js";
@@ -572,7 +574,7 @@ function toPiBuiltinMcpServers(
   return piServers;
 }
 
-function resolvePiAgentDir(env: Record<string, string> | undefined): string {
+function resolvePiAgentDir(env: Record<string, string> | undefined, cwd = process.cwd()): string {
   const configured = env?.PI_CODING_AGENT_DIR?.trim() || process.env.PI_CODING_AGENT_DIR?.trim();
   if (!configured) {
     return join(homedir(), ".pi", "agent");
@@ -583,19 +585,21 @@ function resolvePiAgentDir(env: Record<string, string> | undefined): string {
   if (configured.startsWith("~/")) {
     return resolvePath(homedir(), configured.slice(2));
   }
-  return resolvePath(configured);
+  return resolvePath(cwd, configured);
 }
 
-function readPiDefaultThinkingLevel(env: Record<string, string> | undefined): PiThinkingLevel {
+async function readPiDefaultThinkingLevel(
+  env: Record<string, string> | undefined,
+  cwd: string,
+): Promise<PiThinkingLevel> {
   try {
-    const settings: unknown = JSON.parse(
-      readFileSync(join(resolvePiAgentDir(env), "settings.json"), "utf8"),
-    );
+    const raw = await readFile(join(resolvePiAgentDir(env, cwd), "settings.json"), "utf8");
+    const settings: unknown = JSON.parse(raw);
     if (isRecord(settings) && isPiThinkingLevel(settings.defaultThinkingLevel)) {
       return settings.defaultThinkingLevel;
     }
   } catch {
-    // Pi can still supply a catalog when its global settings file is absent or unreadable.
+    // Pi can still supply a catalog when its global settings file cannot be read or parsed.
   }
   return DEFAULT_PI_THINKING_LEVEL;
 }
@@ -1217,7 +1221,7 @@ export class PiRpcAgentSession implements AgentSession {
   private readonly extensionHost: ReturnType<typeof createPiExtensionHost>;
   private activeTurnId: string | null = null;
   private activeClientMessageId: string | null = null;
-  private lastSubmittedUserEntry: { turnId: string | undefined; messageId: string } | undefined;
+  private steeringPrompt: { turnId: string; messageId: string | undefined } | null = null;
   private activeAssistantMessageId: string | null = null;
   private readonly activeAssistantContent = new MessageContentStream();
   private activeTurnStarted = false;
@@ -1351,7 +1355,7 @@ export class PiRpcAgentSession implements AgentSession {
     this.turnMeter.begin(Date.now());
     this.usagePoller.startTurn();
     this.activeClientMessageId = options?.clientMessageId ?? null;
-    this.lastSubmittedUserEntry = undefined;
+    this.steeringPrompt = null;
     this.activeAssistantMessageId = null;
     this.activeAssistantContent.reset();
     this.activeTurnStarted = false;
@@ -2175,7 +2179,6 @@ export class PiRpcAgentSession implements AgentSession {
       return true;
     }
     const turnId = this.currentTurnIdForEvent();
-    this.lastSubmittedUserEntry = { turnId, messageId: entry.id };
     const pendingSteer = this.takePendingSteerSubmission(entry.text);
     const clientMessageId = pendingSteer
       ? pendingSteer.clientMessageId
@@ -2184,6 +2187,10 @@ export class PiRpcAgentSession implements AgentSession {
       // Later extension follow-ups have their own session entries. Reusing the
       // initiating client's ID would merge those rows with the original prompt.
       this.activeClientMessageId = null;
+    }
+    if (turnId) {
+      const messageId = piPromptMessageId({ text: entry.text, entryId: entry.id, clientMessageId });
+      this.steeringPrompt = { turnId, messageId };
     }
     this.emit({
       type: "timeline",
@@ -2675,11 +2682,9 @@ export class PiRpcAgentSession implements AgentSession {
       return;
     }
     if (event.message.role === "custom") {
-      const parent = this.lastSubmittedUserEntry;
-      const steering = mapPiSteeringNotice(
-        event.message,
-        turnId && parent?.turnId === turnId ? parent.messageId : undefined,
-      );
+      const prompt = this.steeringPrompt;
+      const promptMessageId = prompt?.turnId === turnId ? prompt?.messageId : undefined;
+      const steering = mapPiSteeringNotice(event.message, promptMessageId);
       if (steering) {
         this.emit({ type: "timeline", provider: this.provider, turnId, item: steering });
         return;
@@ -3018,9 +3023,10 @@ export class PiRpcAgentClient implements AgentClient {
     const handleAbort = () => void closeSession().catch(() => undefined);
     context?.signal.addEventListener("abort", handleAbort, { once: true });
     try {
+      const cwd = options.scope === "global" ? homedir() : options.cwd;
       await runProviderRefreshActivity(context, "runtime.start", async () => {
         runtimeSession = await runtime.startSession({
-          cwd: options.scope === "global" ? homedir() : options.cwd,
+          cwd,
           signal: context?.signal,
         });
         if (context?.signal.aborted) await closeSession();
@@ -3036,7 +3042,7 @@ export class PiRpcAgentClient implements AgentClient {
         "get_state",
         () => catalogSession.getState(),
       );
-      const defaultThinkingLevel = readPiDefaultThinkingLevel(this.runtimeSettings?.env);
+      const defaultThinkingLevel = await readPiDefaultThinkingLevel(this.runtimeSettings?.env, cwd);
       const models = piModels.map((model) => {
         const isConfigured =
           model.provider === configuredModel?.provider && model.id === configuredModel?.id;

@@ -137,7 +137,11 @@ function Actions() {
   const composer = useComposer();
   if (!composer.prompt.trim()) return null;
   return <View style={{ flexDirection: "row", flexWrap: "wrap", flexShrink: 1 }}>
-    {["Queue text", "Append text", "Steer text"].map((label) => <Pressable key={label} accessibilityRole="button"><Text>{label}</Text></Pressable>)}
+    {["Queue text", "Append text", "Steer text"].map((label) => (
+      <Pressable key={label} accessibilityRole="button" onPress={() => composer.setPrompt(label)}>
+        <Text>{label}</Text>
+      </Pressable>
+    ))}
   </View>;
 }
 export default function contribute(client) {
@@ -173,6 +177,8 @@ export default function contribute(client) {
       for (const name of ["Queue text", "Append text", "Steer text"]) {
         await expect(fullscreen.getByRole("button", { name, exact: true })).toBeInViewport();
       }
+      await fullscreen.getByRole("button", { name: "Steer text", exact: true }).click();
+      await expectComposerDraft(page, "Steer text");
       await exitComposerFullscreen(page);
       await agent.finishTurn();
       await expectAgentIdle(page);

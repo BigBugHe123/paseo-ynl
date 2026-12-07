@@ -75,7 +75,7 @@ configure_dev_command_env() {
     if [ -n "${PASEO_SERVICE_DAEMON_PORT:-}" ]; then
       export PASEO_LISTEN="0.0.0.0:${PASEO_SERVICE_DAEMON_PORT}"
     else
-      export PASEO_LISTEN="127.0.0.1:6768"
+      export PASEO_LISTEN="0.0.0.0:6768"
     fi
   fi
 

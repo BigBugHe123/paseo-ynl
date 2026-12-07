@@ -1,4 +1,5 @@
 import { buildAgentForkContextAttachment } from "../../activity-curator.js";
+import { formatAgentMessage, projectAgentMessages } from "../../agent-messages/envelope.js";
 import { readPiTranscript } from "./transcript.js";
 import { describe, expect, test } from "vitest";
 
@@ -43,6 +44,32 @@ describe("Pi history mapper", () => {
         steering: { promptMessageId: "entry-original" },
       },
     ]);
+  });
+
+  test("anchors replayed steering to the last human prompt in a mixed batch", async () => {
+    const text = [
+      formatAgentMessage({ id: "first", source: null, text: "First request" }),
+      formatAgentMessage({ id: "second", source: null, text: "Second request" }),
+      formatAgentMessage({ id: "schedule", source: { kind: "schedule" }, text: "Scheduled check" }),
+    ].join("\n\n");
+    const events = await collectHistory(
+      [
+        { role: "user", content: text },
+        {
+          role: "custom",
+          customType: "paseo-pi-steering",
+          content: "Focus on the second request",
+          display: false,
+        },
+      ],
+      [{ id: "provider-entry", text }],
+    );
+    const items = events.flatMap((event) =>
+      event.type === "timeline" ? projectAgentMessages(event.item) : [],
+    );
+    expect(items[0]).toMatchObject({ clientMessageId: "first", batchId: "first" });
+    expect(items[1]).toMatchObject({ clientMessageId: "second", batchId: "first" });
+    expect(items.at(-1)).toMatchObject({ steering: { promptMessageId: "second" } });
   });
 
   test("renders visible custom messages as completed tools and hides private context", async () => {
