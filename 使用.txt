@@ -60,3 +60,13 @@ paseo daemon set-password   #设置密码
 paseo daemon start  #启动
 
 
+管理会话：
+
+# 查看会话，包括已归档的记录
+paseo --host 127.0.0.1:6767 ls -a -g
+
+# 把 AGENT_ID 换成要永久删除的会话 ID
+paseo --host 127.0.0.1:6767 agent delete AGENT_ID
+
+#删除所有会话，包括没归档的
+paseo --host 127.0.0.1:6767 agent delete --all
