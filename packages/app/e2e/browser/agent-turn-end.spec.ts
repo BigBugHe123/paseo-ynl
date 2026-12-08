@@ -142,6 +142,9 @@ async function recordTurnEnd(
     gate.waitForHeldAgentUpdate(agent.agentId, "idle"),
   ]);
   await expect(page.getByTestId("turn-working-indicator")).toBeVisible();
+  if (input.reply === null) {
+    await expect(page.getByTestId("turn-live-output-stats")).toContainText("tokens");
+  }
   await recordPaintsFor(page, 200);
 
   if (input.reply !== null) gate.releaseHeldAgentStreamItem("assistant_message");

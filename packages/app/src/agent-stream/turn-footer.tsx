@@ -12,7 +12,7 @@ import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { SPACING, type Theme } from "@/styles/theme";
 import type { TurnTiming } from "@/timeline/turn-time";
-import { getAssistantReply, type StreamItem } from "@/types/stream";
+import { getAssistantReply, isAgentToolCallItem, type StreamItem } from "@/types/stream";
 import {
   collectAssistantResponseContentForStreamRenderStrategy,
   type StreamStrategy,
@@ -55,6 +55,38 @@ export type AssistantTurnForkHandler = (input: {
  */
 export type InFlightTurnForkHandler = (target: AssistantForkTarget) => Promise<void> | void;
 
+function toolCallOutputText(item: StreamItem): string | undefined {
+  if (!isAgentToolCallItem(item)) return;
+  const { name, detail } = item.payload.data;
+  // The detail contains both model arguments and execution results. Only
+  // serialize fields that describe the tool invocation.
+  let args: unknown;
+  switch (detail.type) {
+    case "shell":
+      args = { command: detail.command, cwd: detail.cwd };
+      break;
+    case "read":
+      args = { path: detail.filePath, offset: detail.offset, limit: detail.limit };
+      break;
+    case "edit":
+      args = { path: detail.filePath, oldString: detail.oldString, newString: detail.newString };
+      break;
+    case "write":
+      args = { path: detail.filePath, content: detail.content };
+      break;
+    case "search":
+      args = { query: detail.query, mode: detail.mode };
+      break;
+    case "fetch":
+      args = { url: detail.url, prompt: detail.prompt };
+      break;
+    case "unknown":
+      args = detail.input;
+      break;
+  }
+  return JSON.stringify({ name, arguments: args });
+}
+
 export function estimateTurnOutputTokens(
   tail: readonly StreamItem[],
   head: readonly StreamItem[],
@@ -74,7 +106,10 @@ export function estimateTurnOutputTokens(
       }
       if (seen.has(item.id)) continue;
       seen.add(item.id);
-      const text = item.kind === "thought" ? item.text : getAssistantReply(item)?.text;
+      const text =
+        item.kind === "thought"
+          ? item.text
+          : (getAssistantReply(item)?.text ?? toolCallOutputText(item));
       if (!text) continue;
       // A rough cross-model estimate. CJK characters and emoji tend to take
       // more tokens per character than Latin text.
@@ -188,6 +223,7 @@ function LiveOutputStats({ tokens, active }: { tokens: number; active: boolean }
     }, 1000);
     return () => clearInterval(interval);
   }, [active]);
+  if (tokens === 0) return null;
   return (
     <Text style={stylesheet.workingElapsed} numberOfLines={1} testID="turn-live-output-stats">
       ≈{formatTokenCount(tokens)} tokens{speed === null ? "" : ` · ${speed} tok/s`}
@@ -220,7 +256,7 @@ const WorkingIndicator = memo(function WorkingIndicator({
           testID="turn-working-elapsed"
         />
       ) : null}
-      {liveOutputTokens > 0 ? <LiveOutputStats tokens={liveOutputTokens} active={active} /> : null}
+      <LiveOutputStats tokens={liveOutputTokens} active={active} />
     </View>
   );
 });
