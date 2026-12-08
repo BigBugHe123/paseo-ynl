@@ -468,7 +468,7 @@ function resolveTrustedProxiesConfig(
 // - host:port (TCP), with optional comma-separated extra TCP listeners
 // - /path/to/socket (Unix socket)
 // - unix:///path/to/socket (Unix socket)
-// Default is TCP at 127.0.0.1:6767
+// Default is TCP at 0.0.0.0:6767
 export function resolveListenAddress(
   env: NodeJS.ProcessEnv,
   cli: CliConfigOverrides | undefined,
@@ -478,7 +478,7 @@ export function resolveListenAddress(
     cli?.listen ??
     env.PASEO_LISTEN ??
     persisted.daemon?.listen ??
-    `127.0.0.1:${env.PORT ?? DEFAULT_PORT}`
+    `0.0.0.0:${env.PORT ?? DEFAULT_PORT}`
   );
 }
 
