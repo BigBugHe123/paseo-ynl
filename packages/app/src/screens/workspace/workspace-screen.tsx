@@ -42,6 +42,7 @@ import { BackHandler, Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
 import * as Clipboard from "expo-clipboard";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
@@ -541,7 +542,7 @@ interface RenderWorkspaceContentInput {
   }) => WorkspacePaneContentModel;
 }
 
-function renderWorkspaceContent(input: RenderWorkspaceContentInput): React.ReactNode {
+function renderWorkspaceContent(input: RenderWorkspaceContentInput, t: TFunction): React.ReactNode {
   const {
     isMissingWorkspaceDirectory,
     activeTabDescriptor,
@@ -560,9 +561,7 @@ function renderWorkspaceContent(input: RenderWorkspaceContentInput): React.React
   if (isMissingWorkspaceDirectory) {
     return (
       <View style={styles.emptyState}>
-        <Text style={styles.emptyStateText}>
-          Workspace directory is missing. Reload workspace data before opening tabs.
-        </Text>
+        <Text style={styles.emptyStateText}>{t("workspace.tabs.missingDirectory")}</Text>
       </View>
     );
   }
@@ -577,9 +576,7 @@ function renderWorkspaceContent(input: RenderWorkspaceContentInput): React.React
   if (!activeTabDescriptor) {
     return (
       <View style={styles.emptyState}>
-        <Text style={styles.emptyStateText}>
-          No tabs are available yet. Use New tab to create an agent or terminal.
-        </Text>
+        <Text style={styles.emptyStateText}>{t("workspace.tabs.empty")}</Text>
       </View>
     );
   }
@@ -2797,20 +2794,23 @@ function WorkspaceScreenContent({
     }
     focusWorkspacePane(persistenceKey, paneId);
   });
-  const content = renderWorkspaceContent({
-    isMissingWorkspaceDirectory,
-    activeTabDescriptor,
-    hasHydratedWorkspaceLayoutStore,
-    hasHydratedAgents,
-    hasLoadedTerminals: terminalsQuery.isSuccess,
-    mountedFocusedPaneTabIds,
-    focusedPaneTabDescriptorMap,
-    isRouteFocused: isPaneRouteFocused,
-    focusedPaneId,
-    paneFocusSuspended: effectivePaneFocusSuspended,
-    onFocusPane: handleFocusPane,
-    buildMobilePaneContentModel,
-  });
+  const content = renderWorkspaceContent(
+    {
+      isMissingWorkspaceDirectory,
+      activeTabDescriptor,
+      hasHydratedWorkspaceLayoutStore,
+      hasHydratedAgents,
+      hasLoadedTerminals: terminalsQuery.isSuccess,
+      mountedFocusedPaneTabIds,
+      focusedPaneTabDescriptorMap,
+      isRouteFocused: isPaneRouteFocused,
+      focusedPaneId,
+      paneFocusSuspended: effectivePaneFocusSuspended,
+      onFocusPane: handleFocusPane,
+      buildMobilePaneContentModel,
+    },
+    t,
+  );
 
   const buildDesktopPaneContentModel = useCallback(
     function buildDesktopPaneContentModel(input: { paneId: string; tab: WorkspaceTabDescriptor }) {

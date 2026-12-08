@@ -411,7 +411,8 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
   const refPicker = useRefPicker(base, isPending);
 
   const selectedHostLabel =
-    host.allHosts.find((h) => h.serverId === host.selectedServerId)?.label ?? "Host";
+    host.allHosts.find((h) => h.serverId === host.selectedServerId)?.label ??
+    t("newWorkspace.fields.host");
   const selectedProject = project.selectedProject;
   const selectedProjectIconUri = selectedProject
     ? (project.iconDataByProjectViewKey.get(selectedProject.viewKey) ?? null)
@@ -442,7 +443,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
       ref={project.anchorRef}
       variant={variant}
       label={t("newWorkspace.fields.project")}
-      accessibilityLabel="Workspace project"
+      accessibilityLabel={t("newWorkspace.fields.projectAccessibility")}
       tooltip={t("newWorkspace.tooltips.project")}
       shortcutAction="new-workspace"
       icon={projectIcon}
@@ -488,7 +489,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
       ref={isolation.anchorRef}
       variant={variant}
       label={t("newWorkspace.isolation.label")}
-      accessibilityLabel="Workspace isolation"
+      accessibilityLabel={t("newWorkspace.fields.isolationAccessibility")}
       tooltip={t("newWorkspace.tooltips.isolation")}
       icon={isolationPicker.icon}
       value={isolationPicker.value}
@@ -555,7 +556,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
         desktopMinWidth={360}
         anchorRef={project.anchorRef}
         restoreFocusRef={restoreFocusRef}
-        emptyText="No projects available."
+        emptyText={t("newWorkspace.fields.noProjects")}
         renderOption={projectPicker.renderOption}
         footer={projectPicker.footer}
       />

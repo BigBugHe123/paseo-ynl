@@ -1,10 +1,17 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { subscribeToRelativeTimeTick, type TickResolution } from "@/utils/relative-time-ticker";
 import { describeCompactTimeAgo, describeTimeAgo, type RelativeTimeLabel } from "@/utils/time";
 
 /** A prose relative timestamp ("5m ago") that keeps itself current. See `useCompactTimeAgo`. */
 export function useTimeAgo(date: Date | null): string {
-  return useRelativeTimeLabel(date, describeTimeAgo);
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage;
+  const describe = useCallback(
+    (source: Date) => describeTimeAgo(source, new Date(), t, locale),
+    [t, locale],
+  );
+  return useRelativeTimeLabel(date, describe);
 }
 
 /**

@@ -92,7 +92,7 @@ function remaining(major: DurationPart, minor?: DurationPart): RelativeDuration 
 }
 
 function formatDurationPart(part: DurationPart, t: TFunction): string {
-  return t(`providerUsage.duration.${part.unit}`, {
+  return t(`common.time.${part.unit}`, {
     count: part.count,
     value: formatCount(part.count),
   });
@@ -170,23 +170,23 @@ export function formatAgo(
   if (!iso) return null;
   const diffMs = now - new Date(iso).getTime();
   if (!Number.isFinite(diffMs)) return null;
-  if (diffMs < 60_000) return t("providerUsage.timing.justNow");
+  if (diffMs < 60_000) return t("common.time.justNow");
   const diffMinutes = Math.floor(diffMs / 60_000);
   const diffHours = Math.floor(diffMinutes / 60);
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays > 0) {
-    return t("providerUsage.timing.daysAgo", {
+    return t("common.time.daysAgo", {
       count: diffDays,
       value: formatCount(diffDays),
     });
   }
   if (diffHours > 0) {
-    return t("providerUsage.timing.hoursAgo", {
+    return t("common.time.hoursAgo", {
       count: diffHours,
       value: formatCount(diffHours),
     });
   }
-  return t("providerUsage.timing.minutesAgo", {
+  return t("common.time.minutesAgo", {
     count: diffMinutes,
     value: formatCount(diffMinutes),
   });

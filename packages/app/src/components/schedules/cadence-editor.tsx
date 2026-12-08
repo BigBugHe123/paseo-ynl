@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useReducer, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import type { ScheduleCadence } from "@getpaseo/protocol/schedule/types";
@@ -7,8 +8,8 @@ import { Field, FormTextInput } from "@/components/ui/form-field";
 import { SelectField, type SelectFieldOption } from "@/components/ui/select-field";
 import {
   CADENCE_PRESET_OPTIONS,
+  CUSTOM_CRON_PRESET_ID,
   normalizeScheduleFormCadence,
-  resolveCronPresetDisplay,
   resolveCronPresetId,
 } from "@/schedules/schedule-cadence-options";
 import { getDeviceTimeZone } from "@/utils/device-timezone";
@@ -23,40 +24,46 @@ export interface CadenceEditorProps {
   size?: ControlSize;
 }
 
-const PRESET_OPTIONS: SelectFieldOption<string>[] = CADENCE_PRESET_OPTIONS.map((option) => ({
-  id: option.id,
-  value: option.id,
-  label: option.label,
-  testID: `schedule-cadence-preset-${option.id}`,
-}));
-
-function getCronPreview(expression: string, timezone: string, error: string | null): string | null {
-  if (error || !expression) {
-    return null;
-  }
-  return describeCron({ type: "cron", expression, timezone }) ?? expression;
-}
-
 function buildCronCadence(expression: string, timezone: string): CronCadence {
   return { type: "cron", expression, timezone };
 }
 
 export function CadenceEditor({ value, onChange, error, size = "md" }: CadenceEditorProps) {
+  const { t, i18n } = useTranslation();
   const deviceTimeZone = useMemo(getDeviceTimeZone, []);
   const normalizedValue = normalizeScheduleFormCadence(value, deviceTimeZone);
   const [cronText, setCronText] = useState(() => normalizedValue.expression);
   const [fieldResetKey, bumpFieldResetKey] = useReducer((key: number) => key + 1, 0);
   const cronTimeZone = normalizedValue.timezone ?? deviceTimeZone;
   const trimmedCron = cronText.trim();
-  const localCronError = trimmedCron ? validateCron(trimmedCron) : null;
+  const localCronError = trimmedCron ? validateCron(trimmedCron, t) : null;
   const effectiveError = error ?? localCronError;
-  const preview = getCronPreview(trimmedCron, cronTimeZone, effectiveError ?? null);
   const currentCadence = useMemo<CronCadence>(
     () => buildCronCadence(trimmedCron, cronTimeZone),
     [cronTimeZone, trimmedCron],
   );
+  const preview =
+    !effectiveError && trimmedCron
+      ? (describeCron(currentCadence, t, i18n.resolvedLanguage) ?? trimmedCron)
+      : null;
   const selectedPresetId = resolveCronPresetId(currentCadence);
-  const selectedPresetDisplay = resolveCronPresetDisplay(currentCadence);
+  const presetOptions = useMemo<SelectFieldOption<string>[]>(
+    () =>
+      CADENCE_PRESET_OPTIONS.map((option) => ({
+        id: option.id,
+        value: option.id,
+        label: t(option.labelKey, { time: "9:00" }),
+        testID: `schedule-cadence-preset-${option.id}`,
+      })),
+    [t],
+  );
+  const selectedPresetDisplay = useMemo(
+    () =>
+      presetOptions.find((option) => option.id === selectedPresetId) ?? {
+        label: t("schedules.cadence.custom"),
+      },
+    [presetOptions, selectedPresetId, t],
+  );
 
   const handlePresetChange = useCallback(
     (presetId: string) => {
@@ -87,18 +94,18 @@ export function CadenceEditor({ value, onChange, error, size = "md" }: CadenceEd
   }
 
   return (
-    <Field label="Cadence">
+    <Field label={t("schedules.cadence.label")}>
       <View style={styles.stack}>
         <SelectField
-          label="Cadence"
-          value={selectedPresetId === "custom" ? null : selectedPresetId}
+          label={t("schedules.cadence.label")}
+          value={selectedPresetId === CUSTOM_CRON_PRESET_ID ? null : selectedPresetId}
           selectedDisplay={selectedPresetDisplay}
-          options={PRESET_OPTIONS}
+          options={presetOptions}
           onChange={handlePresetChange}
-          placeholder="Select cadence"
-          emptyText="No cadences found"
+          placeholder={t("schedules.cadence.select")}
+          emptyText={t("schedules.cadence.empty")}
           searchable={false}
-          title="Cadence"
+          title={t("schedules.cadence.label")}
           size={size}
           triggerTestID="schedule-cadence-preset-trigger"
           field={false}
@@ -107,7 +114,7 @@ export function CadenceEditor({ value, onChange, error, size = "md" }: CadenceEd
         <FormTextInput
           size={size}
           testID="cadence-cron-expression"
-          accessibilityLabel="Cron expression"
+          accessibilityLabel={t("schedules.cadence.expression")}
           initialValue={cronText}
           resetKey={`cadence-cron-${fieldResetKey}`}
           onChangeText={handleCronChange}

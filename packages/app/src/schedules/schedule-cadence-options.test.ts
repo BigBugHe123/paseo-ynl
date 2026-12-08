@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { describe, expect, it } from "vitest";
 import {
   CADENCE_PRESET_OPTIONS,
@@ -7,13 +8,9 @@ import {
 
 describe("schedule cadence form options", () => {
   it("offers the approved cron preset vocabulary", () => {
-    expect(CADENCE_PRESET_OPTIONS.map((option) => option.label)).toEqual([
-      "Every minute",
-      "Every hour",
-      "Daily 9:00",
-      "Weekdays 9:00",
-      "Mondays 9:00",
-    ]);
+    expect(
+      CADENCE_PRESET_OPTIONS.map((option) => i18n.t(option.labelKey, { time: "9:00" })),
+    ).toEqual(["Every minute", "Every hour", "Daily 9:00", "Weekdays 9:00", "Mondays 9:00"]);
   });
 
   it("maps interval cadences to cron cadences for the form", () => {

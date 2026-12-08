@@ -22,13 +22,13 @@ function flattenKeys(value: unknown, prefix = ""): string[] {
 
 const pluralSuffixPattern = /_(zero|one|two|few|many|other)$/;
 const arabicPluralSuffixes = ["zero", "one", "two", "few", "many", "other"] as const;
-const arabicProviderUsagePluralKeys = [
-  "providerUsage.duration.days",
-  "providerUsage.duration.hours",
-  "providerUsage.duration.minutes",
-  "providerUsage.timing.daysAgo",
-  "providerUsage.timing.hoursAgo",
-  "providerUsage.timing.minutesAgo",
+const arabicTimePluralKeys = [
+  "common.time.days",
+  "common.time.hours",
+  "common.time.minutes",
+  "common.time.daysAgo",
+  "common.time.hoursAgo",
+  "common.time.minutesAgo",
 ] as const;
 
 function canonicalKeys(value: unknown): string[] {
@@ -179,9 +179,9 @@ describe("translation resources", () => {
     expect(canonicalKeys(zhCN)).toEqual(englishKeys);
   });
 
-  it("includes every Arabic form for provider-usage durations", () => {
+  it("includes every Arabic form for durations and relative times", () => {
     const arabicStrings = flattenStrings(ar);
-    for (const key of arabicProviderUsagePluralKeys) {
+    for (const key of arabicTimePluralKeys) {
       for (const suffix of arabicPluralSuffixes) {
         expect(arabicStrings[`${key}_${suffix}`]).toBeTypeOf("string");
       }

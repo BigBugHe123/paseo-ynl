@@ -1,6 +1,8 @@
 import type { ScheduleCadence, ScheduleSummary } from "@getpaseo/protocol/schedule/types";
 import { validateCronExpression } from "@getpaseo/protocol/schedule/cron-expression";
 
+import { i18n } from "@/i18n/i18next";
+
 export type IntervalUnit = "minutes" | "hours" | "days";
 type CronCadence = Extract<ScheduleCadence, { type: "cron" }>;
 
@@ -14,25 +16,26 @@ const UNIT_MS: Record<IntervalUnit, number> = {
   days: MS_PER_DAY,
 };
 
-const DAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
+const CRON_FIELD_KEYS = new Map<string, string>([
+  ["minute", "schedules.cadence.minute"],
+  ["hour", "schedules.cadence.hour"],
+  ["day-of-month", "schedules.cadence.dayOfMonth"],
+  ["month", "schedules.cadence.month"],
+  ["day-of-week", "schedules.cadence.dayOfWeek"],
+] as const);
+
+const CRON_ERROR_KEYS = new Map<string, string>([
+  ["field", "schedules.cadence.invalidField"],
+  ["step", "schedules.cadence.invalidStep"],
+  ["range", "schedules.cadence.invalidRange"],
+  ["value", "schedules.cadence.invalidValue"],
+] as const);
 
 export function isNewAgentSchedule(schedule: ScheduleSummary): boolean {
   return schedule.target.type === "new-agent";
 }
 
-export function scheduleProductName(schedule: ScheduleSummary): "Heartbeat" | "Schedule" {
-  return schedule.target.type === "agent" ? "Heartbeat" : "Schedule";
-}
-
-export function resolveScheduleTitle(schedule: ScheduleSummary): string {
+export function resolveScheduleTitle(schedule: ScheduleSummary, t = i18n.t): string {
   const name = schedule.name?.trim();
   if (name) {
     return name;
@@ -47,7 +50,14 @@ export function resolveScheduleTitle(schedule: ScheduleSummary): string {
     .split("\n")
     .map((line) => line.trim())
     .find((line) => line.length > 0);
-  return firstPromptLine || `Untitled ${scheduleProductName(schedule).toLowerCase()}`;
+  return (
+    firstPromptLine ||
+    t(
+      schedule.target.type === "agent"
+        ? "schedules.row.untitledHeartbeat"
+        : "schedules.row.untitledSchedule",
+    )
+  );
 }
 
 function pluralize(value: number, noun: string): string {
@@ -78,16 +88,24 @@ const UNIT_NOUN: Record<IntervalUnit, string> = {
   days: "day",
 };
 
-function formatEvery(everyMs: number): string {
+function formatEvery(everyMs: number, t: typeof i18n.t, locale: string | undefined): string {
   const { value, unit } = everyMsToParts(everyMs);
-  return `Every ${pluralize(value, UNIT_NOUN[unit])}`;
+  const interval =
+    locale === "en" || !locale
+      ? pluralize(value, UNIT_NOUN[unit])
+      : t(`common.time.${unit}`, { count: value, value });
+  return t("schedules.cadence.interval", { interval });
 }
 
-export function formatCadence(cadence: ScheduleCadence): string {
+export function formatCadence(
+  cadence: ScheduleCadence,
+  t = i18n.t,
+  locale = i18n.resolvedLanguage,
+): string {
   if (cadence.type === "every") {
-    return formatEvery(cadence.everyMs);
+    return formatEvery(cadence.everyMs, t, locale);
   }
-  return describeCron(cadence) ?? cadence.expression;
+  return describeCron(cadence, t, locale) ?? cadence.expression;
 }
 
 /**
@@ -95,9 +113,13 @@ export function formatCadence(cadence: ScheduleCadence): string {
  * expression is valid but not one of the recognized patterns (callers fall
  * back to showing the raw expression).
  */
-export function describeCron(cadence: CronCadence): string | null {
+export function describeCron(
+  cadence: CronCadence,
+  t = i18n.t,
+  locale = i18n.resolvedLanguage,
+): string | null {
   const trimmed = cadence.expression.trim();
-  if (validateCron(trimmed) !== null) {
+  if (validateCronExpression(trimmed) !== null) {
     return null;
   }
 
@@ -105,25 +127,23 @@ export function describeCron(cadence: CronCadence): string | null {
 
   // Only humanize the simple "fixed time" family: literal minute/hour with the
   // date fields either wildcarded or a recognized day-of-week constraint.
+  if (month !== "*" || dayOfMonth !== "*") return null;
+
+  if (minute === "*" && hour === "*" && dayOfWeek === "*") {
+    return t("schedules.cadence.everyMinute");
+  }
+
+  if (!/^\d+$/.test(minute)) return null;
   const minuteNum = Number.parseInt(minute, 10);
-  const isLiteralMinute = /^\d+$/.test(minute);
-  const isWildcardMonth = month === "*";
-  const isWildcardDom = dayOfMonth === "*";
-
-  if (minute === "*" && hour === "*" && isWildcardMonth && isWildcardDom && dayOfWeek === "*") {
-    return "Every minute";
-  }
-
-  if (!isLiteralMinute || !isWildcardMonth || !isWildcardDom) {
-    return null;
-  }
 
   // "Every hour" / "Every hour at :MM"
   if (hour === "*") {
     if (dayOfWeek !== "*") {
       return null;
     }
-    return minuteNum === 0 ? "Every hour" : `Every hour at :${pad2(minuteNum)}`;
+    return minuteNum === 0
+      ? t("schedules.cadence.everyHour")
+      : t("schedules.cadence.hourAt", { minute: pad2(minuteNum) });
   }
 
   if (!/^\d+$/.test(hour)) {
@@ -131,35 +151,43 @@ export function describeCron(cadence: CronCadence): string | null {
   }
   const time = `${pad2(Number.parseInt(hour, 10))}:${pad2(minuteNum)}`;
   const timezone = cadence.timezone ?? "UTC";
-  const dayLabel = describeCronDay(dayOfWeek);
-  return dayLabel ? `${dayLabel} at ${time} ${timezone}` : null;
-}
-
-function describeCronDay(dayOfWeek: string): string | null {
+  const timing = { time, timezone };
   if (dayOfWeek === "*") {
-    return "Daily";
+    return t("schedules.cadence.dailyAt", timing);
   }
   if (dayOfWeek === "1-5") {
-    return "Weekdays";
+    return t("schedules.cadence.weekdaysAt", timing);
   }
   if (dayOfWeek === "0,6" || dayOfWeek === "6,0") {
-    return "Weekends";
+    return t("schedules.cadence.weekendsAt", timing);
   }
-  if (/^\d$/.test(dayOfWeek)) {
-    const day = DAY_NAMES[Number.parseInt(dayOfWeek, 10)];
-    return day ? `${day}s` : null;
+  if (/^[0-6]$/.test(dayOfWeek)) {
+    // 2026-01-04 is a Sunday, the start of the cron weekday index.
+    const date = new Date(Date.UTC(2026, 0, 4 + Number(dayOfWeek)));
+    const day = date.toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
+    return t("schedules.cadence.weeklyAt", { day, ...timing });
   }
   return null;
 }
 
-export function validateCron(expr: string): string | null {
+export function validateCron(expr: string, t = i18n.t): string | null {
   const trimmed = expr.trim();
   if (!trimmed) {
-    return "Enter a cron expression";
+    return t("schedules.cadence.required");
   }
 
   const error = validateCronExpression(trimmed);
-  return error?.replace(/^Invalid cron /, "Invalid ") ?? null;
+  if (!error) return null;
+  if (error === "Cron expressions must have 5 fields") return t("schedules.cadence.fieldCount");
+
+  const match =
+    /^Invalid cron (\S+) (field|step|range|value)(: use \* or a range before \/)?$/.exec(error);
+  const fieldKey = match && CRON_FIELD_KEYS.get(match[1]);
+  const errorKey =
+    match && (match[3] ? "schedules.cadence.invalidNumericStep" : CRON_ERROR_KEYS.get(match[2]));
+  return fieldKey && errorKey
+    ? t(errorKey, { field: t(fieldKey) })
+    : t("schedules.cadence.invalid");
 }
 
 function pad2(value: number): string {
@@ -170,7 +198,7 @@ function pad2(value: number): string {
  * Forward-relative description of the next run, e.g. "in 3h", "in 2d", "soon".
  * Returns "" when there is no scheduled next run.
  */
-export function formatNextRun(iso: string | null): string {
+export function formatNextRun(iso: string | null, t = i18n.t): string {
   if (!iso) {
     return "";
   }
@@ -180,17 +208,12 @@ export function formatNextRun(iso: string | null): string {
   }
 
   const diffMs = target - Date.now();
-  if (diffMs <= 0) {
-    return "soon";
-  }
-  if (diffMs < MS_PER_MINUTE) {
-    return "soon";
-  }
-  if (diffMs < MS_PER_HOUR) {
-    return `in ${Math.round(diffMs / MS_PER_MINUTE)}m`;
-  }
-  if (diffMs < MS_PER_DAY) {
-    return `in ${Math.round(diffMs / MS_PER_HOUR)}h`;
-  }
-  return `in ${Math.round(diffMs / MS_PER_DAY)}d`;
+  if (diffMs < MS_PER_MINUTE) return t("schedules.row.soon");
+
+  let unit: IntervalUnit = "days";
+  if (diffMs < MS_PER_HOUR) unit = "minutes";
+  else if (diffMs < MS_PER_DAY) unit = "hours";
+  const count = Math.round(diffMs / UNIT_MS[unit]);
+  const duration = t(`common.time.${unit}`, { value: count, count });
+  return t("schedules.row.in", { duration });
 }

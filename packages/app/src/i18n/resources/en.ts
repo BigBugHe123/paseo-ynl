@@ -29,6 +29,16 @@ export const en = {
     total: "{{total}} matches",
   },
   common: {
+    filterLabel: "Filter: {{value}}",
+    time: {
+      days: "{{value}}d",
+      hours: "{{value}}h",
+      minutes: "{{value}}m",
+      justNow: "just now",
+      daysAgo: "{{value}}d ago",
+      hoursAgo: "{{value}}h ago",
+      minutesAgo: "{{value}}m ago",
+    },
     bottomSheetBackdrop: "Bottom sheet backdrop",
     back: "Back",
     loading: "Loading...",
@@ -331,6 +341,8 @@ export const en = {
     },
   },
   sessions: {
+    emptyHost: "No sessions for this host",
+    loadError: "Unable to load sessions",
     title: "History",
     empty: "No sessions yet",
     noMatches: "No sessions match",
@@ -353,6 +365,7 @@ export const en = {
       older: "Older",
     },
     status: {
+      runningAccessibility: "Agent running",
       initializing: "Starting",
       idle: "Idle",
       running: "Running",
@@ -494,6 +507,7 @@ export const en = {
       workspace: "This workspace",
     },
     filters: {
+      title: "Filter by provider",
       all: "All",
     },
     status: {
@@ -762,6 +776,9 @@ export const en = {
       openAsTab: "Open as tab",
     },
     tabs: {
+      missingDirectory:
+        "Workspace directory is missing. Reload workspace data before opening tabs.",
+      empty: "No tabs are available yet. Use New tab to create an agent or terminal.",
       loading: "Loading...",
       modified: "Unsaved changes",
       loadingAgentTitle: "Loading agent title",
@@ -1384,6 +1401,7 @@ export const en = {
         none: "Hidden",
       },
       hostFilter: {
+        filterTitle: "Filter by host",
         label: "Host",
         all: "All hosts",
       },
@@ -1428,6 +1446,7 @@ export const en = {
       appName: "Paseo",
     },
     sections: {
+      workspaces: "Workspaces",
       sessions: "History",
       search: "Search",
       schedules: "Schedules",
@@ -1481,6 +1500,8 @@ export const en = {
         pending: "Pending: {{count}}",
       },
       actions: {
+        markAsRead: "Mark as read",
+        markAsUnread: "Mark as unread",
         menu: "Workspace actions",
         newWorkspace: "New workspace",
         showMore: "Show more",
@@ -1529,6 +1550,117 @@ export const en = {
       },
     },
   },
+  schedules: {
+    screen: {
+      new: "New schedule",
+      active: "Active",
+      ended: "Ended",
+      loadError: "Unable to load schedules",
+      retry: "Try again",
+      emptyActive: "No active schedules",
+      emptyEnded: "No ended schedules",
+      description: "Schedules run agents on a cadence.",
+      docs: "See docs",
+      hostConnecting: "{{host}}: Still connecting",
+      hostLoadError: "{{host}}: Could not load schedules",
+    },
+    actions: {
+      create: "Create schedule",
+      save: "Save changes",
+      editSchedule: "Edit schedule",
+      editHeartbeat: "Edit heartbeat",
+      editScheduleNamed: "Edit schedule {{title}}",
+      editHeartbeatNamed: "Edit heartbeat {{title}}",
+      scheduleMenu: "Schedule actions",
+      heartbeatMenu: "Heartbeat actions",
+      resume: "Resume schedule",
+      resuming: "Resuming...",
+      pause: "Pause schedule",
+      pausing: "Pausing...",
+      runNow: "Run now",
+      deleteSchedule: "Delete schedule",
+      deleteHeartbeat: "Delete heartbeat",
+      deleting: "Deleting...",
+      delete: "Delete",
+      confirmDelete: 'Delete "{{title}}"? This cannot be undone.',
+    },
+    status: {
+      active: "Active",
+      paused: "Paused",
+      expired: "Expired",
+      finished: "Finished",
+      targetGone: "Target gone",
+    },
+    row: {
+      in: "in {{duration}}",
+      created: "Created {{time}}",
+      lastRun: "Last run {{time}}",
+      nextRun: "Next run {{time}}",
+      neverRun: "Never run",
+      soon: "soon",
+      untitledSchedule: "Untitled schedule",
+      untitledHeartbeat: "Untitled heartbeat",
+      untitledAgent: "Untitled agent",
+      agentUnavailable: "Agent unavailable",
+    },
+    form: {
+      name: "Name",
+      scheduleName: "Schedule name",
+      optional: "Optional",
+      prompt: "Prompt",
+      promptPlaceholder: "What should the agent do each run?",
+      maxRuns: "Max runs",
+      unlimited: "Unlimited",
+      selectHost: "Select host",
+      noHosts: "No hosts found",
+      selectProject: "Select project",
+      noProjects: "No projects found",
+      chooseHostFirst: "Choose a host first.",
+      searchProjects: "Search projects...",
+      selectThinking: "Select thinking",
+      noThinkingOptions: "No thinking options found",
+      defaultMode: "Default mode",
+      noModes: "No modes found",
+      modelHasNoModes: "No modes are available for this model.",
+      selectMode: "Select mode",
+      archiveOnFinish: "Archive on finish",
+      selectIsolation: "Select isolation",
+      noIsolationOptions: "No isolation options found",
+      target: "Target",
+    },
+    cadence: {
+      invalidStep: "Invalid {{field}} step",
+      invalidRange: "Invalid {{field}} range",
+      invalidValue: "Invalid {{field}} value",
+      invalidNumericStep: "Invalid {{field}} step: use * or a range before /",
+      label: "Cadence",
+      select: "Select cadence",
+      empty: "No cadences found",
+      expression: "Cron expression",
+      custom: "Custom cron",
+      everyMinute: "Every minute",
+      everyHour: "Every hour",
+      hourAt: "Every hour at :{{minute}}",
+      daily: "Daily {{time}}",
+      weekdays: "Weekdays {{time}}",
+      mondays: "Mondays {{time}}",
+      dailyAt: "Daily at {{time}} {{timezone}}",
+      weekdaysAt: "Weekdays at {{time}} {{timezone}}",
+      weekendsAt: "Weekends at {{time}} {{timezone}}",
+      weeklyAt: "{{day}}s at {{time}} {{timezone}}",
+      interval: "Every {{interval}}",
+      required: "Enter a cron expression",
+      fieldCount: "Cron expressions must have 5 fields",
+      invalid: "Invalid cron expression",
+      invalidField: "Invalid {{field}} field",
+      minute: "minute",
+      hour: "hour",
+      dayOfMonth: "day-of-month",
+      month: "month",
+      dayOfWeek: "day-of-week",
+      requiredToCreate: "Choose a cron cadence before creating this schedule",
+    },
+  },
   newWorkspace: {
     title: "New workspace",
     create: "Create",
@@ -1539,6 +1671,9 @@ export const en = {
       label: "Isolation",
     },
     fields: {
+      projectAccessibility: "Workspace project",
+      isolationAccessibility: "Workspace isolation",
+      noProjects: "No projects available.",
       project: "Project",
       branch: "Branch",
       baseNotApplicable: "Not applicable",
@@ -1804,6 +1939,9 @@ export const en = {
     details: "Details",
   },
   startup: {
+    copyLogs: "Copy logs",
+    openIssue: "Open GitHub issue",
+    docs: "Docs",
     errorTitle: "Something went wrong",
     errorDescription:
       "The local server failed to start. If this keeps happening, please report the issue on GitHub and include the logs below.",
@@ -2686,9 +2824,6 @@ export const en = {
       monthlyCredits: "Monthly credits",
     },
     duration: {
-      days: "{{value}}d",
-      hours: "{{value}}h",
-      minutes: "{{value}}m",
       pair: "{{first}} {{second}}",
     },
     timing: {
@@ -2703,10 +2838,6 @@ export const en = {
       limitReached: "Limit reached",
       mayHaveRunOut: "May have run out",
       runsOutAt: "runs out {{time}}",
-      justNow: "just now",
-      daysAgo: "{{value}}d ago",
-      hoursAgo: "{{value}}h ago",
-      minutesAgo: "{{value}}m ago",
       updated: "Updated {{relativeTime}}",
     },
   },
@@ -3611,7 +3742,18 @@ export const en = {
         },
       },
       workspaces: {
+        archiveMerged: "Archive merged PR workspaces",
+        archiveMergedHint:
+          "Automatically archive clean Paseo workspaces after their pull request is merged",
+        archiveMergedError: "Unable to update workspaces",
         unavailable: "Connect to this host to manage workspaces",
+      },
+      terminalAgents: {
+        title: "Terminal agents",
+        enableHooks: "Enable terminal agent hooks",
+        enableHooksHint:
+          "Get notifications and status from terminal agents. This installs hooks in your agent config files.",
+        enableHooksError: "Unable to update terminal agent hooks",
       },
       terminalProfiles: {
         unavailable: "Connect to this host to manage terminal profiles",
@@ -4011,10 +4153,8 @@ type AgoPluralKey = `${"daysAgo" | "hoursAgo" | "minutesAgo"}_${PluralCategory}`
 // i18next plural categories differ by locale, so locale catalogs may add the
 // explicit v4 suffixes they need while retaining the canonical fallback keys.
 export type TranslationResources = TranslationResourcesBase & {
-  providerUsage: TranslationResourcesBase["providerUsage"] & {
-    duration: TranslationResourcesBase["providerUsage"]["duration"] &
-      Partial<Record<DurationPluralKey, string>>;
-    timing: TranslationResourcesBase["providerUsage"]["timing"] &
-      Partial<Record<AgoPluralKey, string>>;
+  common: TranslationResourcesBase["common"] & {
+    time: TranslationResourcesBase["common"]["time"] &
+      Partial<Record<DurationPluralKey | AgoPluralKey, string>>;
   };
 };

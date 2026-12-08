@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import Server from "lucide-react-native/icons/server";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -53,12 +54,13 @@ export function HostFilter({
   triggerTestID,
   hostOptionTestID,
 }: HostFilterProps): ReactElement {
+  const { t } = useTranslation();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const filterAnchorRef = useRef<View>(null);
 
   const selectedHostLabel = useMemo(
-    () => getHostPickerLabel(hosts, selectedHost, { includeAllHost }),
-    [hosts, includeAllHost, selectedHost],
+    () => getHostPickerLabel(hosts, selectedHost, { includeAllHost }, t),
+    [hosts, includeAllHost, selectedHost, t],
   );
 
   const handleFilterOpen = useCallback(() => setIsFilterOpen(true), []);
@@ -107,7 +109,7 @@ export function HostFilter({
       anchorRef={filterAnchorRef}
       includeAllHost={includeAllHost}
       searchable={false}
-      title="Filter by host"
+      title={t("sidebar.display.hostFilter.filterTitle")}
       desktopPlacement="bottom-start"
       hostOptionTestID={hostOptionTestID}
     >
@@ -118,7 +120,9 @@ export function HostFilter({
           style={triggerStyle}
           testID={triggerTestID}
           accessibilityRole="button"
-          accessibilityLabel={`Filter: ${selectedHostLabel}`}
+          accessibilityLabel={t("common.filterLabel", {
+            value: selectedHostLabel,
+          })}
         >
           {renderTriggerContent}
         </ComboboxTrigger>

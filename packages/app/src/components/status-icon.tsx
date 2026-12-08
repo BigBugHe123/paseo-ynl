@@ -1,4 +1,5 @@
 import { useMemo, type ReactElement, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -35,6 +36,7 @@ export function StatusIcon({
   statusDotBorderColor,
   backdrop,
 }: StatusIconProps): ReactElement {
+  const { t } = useTranslation();
   const bucket = statusBucket;
   const isRunning = bucket === "running";
   let statusDotColor: string | undefined;
@@ -63,7 +65,7 @@ export function StatusIcon({
         <View
           style={styles.statusRing}
           accessibilityRole="progressbar"
-          accessibilityLabel="Agent running"
+          accessibilityLabel={t("agentList.status.runningAccessibility")}
         >
           <StatusRing backdrop={backdrop} />
         </View>

@@ -6,7 +6,6 @@ import {
   formatCadence,
   formatNextRun,
   isNewAgentSchedule,
-  scheduleProductName,
   partsToEveryMs,
   resolveScheduleTitle,
   validateCron,
@@ -55,11 +54,6 @@ describe("schedule title helpers", () => {
     expect(isNewAgentSchedule(createSchedule({ targetType: "agent" }))).toBe(false);
   });
 
-  it("labels engine records by product meaning", () => {
-    expect(scheduleProductName(createSchedule({ targetType: "new-agent" }))).toBe("Schedule");
-    expect(scheduleProductName(createSchedule({ targetType: "agent" }))).toBe("Heartbeat");
-  });
-
   it("resolves display titles by name, config title, prompt, then fallback", () => {
     expect(
       resolveScheduleTitle(createSchedule({ name: "Morning run", title: "Config title" })),
@@ -72,6 +66,9 @@ describe("schedule title helpers", () => {
     ).toBe("Prompt line");
     expect(resolveScheduleTitle(createSchedule({ name: " ", title: " ", prompt: "\n  " }))).toBe(
       "Untitled schedule",
+    );
+    expect(resolveScheduleTitle(createSchedule({ targetType: "agent", prompt: "" }))).toBe(
+      "Untitled heartbeat",
     );
   });
 });
