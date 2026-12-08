@@ -268,7 +268,11 @@ test.describe("Agent stream UI", () => {
     try {
       await awaitAssistantMessage(page);
       await expectInlineWorkingIndicator(page);
+      const liveStats = page.getByTestId("turn-live-output-stats");
+      await expect(liveStats).toHaveText(/≈[\d.]+[kM]? tokens/);
+      await expect(liveStats).toHaveText(/^≈[^≈]+ tokens · [1-9]\d* tok\/s$/);
       await expectAgentIdle(page, 30_000);
+      await expect(liveStats).toHaveCount(0);
       await scrollAgentChatToBottom(page);
       await expectTurnCopyButton(page);
     } finally {

@@ -1,6 +1,14 @@
 import type { AgentMetric } from "@getpaseo/protocol/agent-types";
-import React, { memo, useCallback, useMemo, type ReactNode } from "react";
-import { View } from "react-native";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { SPACING, type Theme } from "@/styles/theme";
 import type { TurnTiming } from "@/timeline/turn-time";
@@ -17,6 +25,7 @@ import {
   type AssistantForkTarget,
 } from "@/components/message";
 import type { TurnFooterHost } from "./layout";
+import { formatTokenCount } from "@/components/context-window-meter.utils";
 import { AssistantForkMenu } from "@/components/assistant-fork-menu";
 import { SyncedLoader } from "@/components/synced-loader";
 import { useRetainedPanelActive } from "@/components/retained-panel";
@@ -46,8 +55,41 @@ export type AssistantTurnForkHandler = (input: {
  */
 export type InFlightTurnForkHandler = (target: AssistantForkTarget) => Promise<void> | void;
 
+export function estimateTurnOutputTokens(
+  tail: readonly StreamItem[],
+  head: readonly StreamItem[],
+  turnId: string | null,
+  startedAt: Date | null,
+): number {
+  if (turnId === null && startedAt === null) return 0;
+  const seen = new Set<string>();
+  let estimate = 0;
+  for (const items of [head, tail]) {
+    for (let index = items.length - 1; index >= 0; index--) {
+      const item = items[index];
+      if (item.turnId !== undefined && turnId !== null) {
+        if (item.turnId !== turnId) break;
+      } else if (startedAt === null || item.timestamp < startedAt) {
+        break;
+      }
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      const text = item.kind === "thought" ? item.text : getAssistantReply(item)?.text;
+      if (!text) continue;
+      // A rough cross-model estimate. CJK characters and emoji tend to take
+      // more tokens per character than Latin text.
+      for (const character of text) {
+        estimate += character.length > 1 || character.charCodeAt(0) >= 0x2e80 ? 1 : 0.25;
+      }
+    }
+  }
+  return Math.ceil(estimate);
+}
+
 export const TurnFooter = memo(function TurnFooter({
   isRunning,
+  liveOutputTokens = 0,
+  activeTurnId,
   inFlightTurnStartedAt,
   host,
   strategy,
@@ -56,6 +98,8 @@ export const TurnFooter = memo(function TurnFooter({
   onForkInFlightTurn,
 }: {
   isRunning: boolean;
+  liveOutputTokens?: number;
+  activeTurnId?: string | null;
   inFlightTurnStartedAt: Date | null;
   host: TurnFooterHost | null;
   strategy: TurnContentStrategy;
@@ -67,6 +111,8 @@ export const TurnFooter = memo(function TurnFooter({
     return (
       <TurnFooterRow>
         <RunningTurnFooter
+          key={activeTurnId ?? inFlightTurnStartedAt?.getTime()}
+          liveOutputTokens={liveOutputTokens}
           inFlightTurnStartedAt={inFlightTurnStartedAt}
           onForkInFlightTurn={onForkInFlightTurn}
         />
@@ -121,11 +167,41 @@ export const CompletedTurnFooterRow = memo(function CompletedTurnFooterRow({
   );
 });
 
+function LiveOutputStats({ tokens, active }: { tokens: number; active: boolean }) {
+  const latestTokens = useRef(tokens);
+  const [speed, setSpeed] = useState<number | null>(null);
+  useEffect(() => {
+    latestTokens.current = tokens;
+  }, [tokens]);
+  useEffect(() => {
+    if (!active) return;
+    let previousTokens = latestTokens.current;
+    let previousTime = performance.now();
+    const interval = setInterval(() => {
+      const now = performance.now();
+      const currentTokens = latestTokens.current;
+      setSpeed(
+        Math.round((Math.max(0, currentTokens - previousTokens) * 1000) / (now - previousTime)),
+      );
+      previousTokens = currentTokens;
+      previousTime = now;
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [active]);
+  return (
+    <Text style={stylesheet.workingElapsed} numberOfLines={1} testID="turn-live-output-stats">
+      ≈{formatTokenCount(tokens)} tokens{speed === null ? "" : ` · ${speed} tok/s`}
+    </Text>
+  );
+}
+
 const WorkingIndicator = memo(function WorkingIndicator({
   inFlightTurnStartedAt = null,
+  liveOutputTokens,
   onForkInFlightTurn,
 }: {
   inFlightTurnStartedAt?: Date | null;
+  liveOutputTokens: number;
   onForkInFlightTurn?: InFlightTurnForkHandler;
 }) {
   const active = useRetainedPanelActive();
@@ -144,20 +220,24 @@ const WorkingIndicator = memo(function WorkingIndicator({
           testID="turn-working-elapsed"
         />
       ) : null}
+      {liveOutputTokens > 0 ? <LiveOutputStats tokens={liveOutputTokens} active={active} /> : null}
     </View>
   );
 });
 
 function RunningTurnFooter({
   inFlightTurnStartedAt,
+  liveOutputTokens,
   onForkInFlightTurn,
 }: {
   inFlightTurnStartedAt: Date | null;
+  liveOutputTokens: number;
   onForkInFlightTurn?: InFlightTurnForkHandler;
 }) {
   return (
     <View style={stylesheet.turnFooterSlot} testID="turn-working-indicator">
       <WorkingIndicator
+        liveOutputTokens={liveOutputTokens}
         inFlightTurnStartedAt={inFlightTurnStartedAt}
         onForkInFlightTurn={onForkInFlightTurn}
       />

@@ -91,6 +91,7 @@ import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { planTimelineTailFetch } from "@/timeline/timeline-sync-plan";
 import {
   CompletedTurnFooterRow,
+  estimateTurnOutputTokens,
   TurnFooter,
   TURN_FOOTER_BOTTOM_SPACING,
   type AssistantTurnForkHandler,
@@ -1058,11 +1059,33 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         }),
       [client, pendingPermissionItems],
     );
+    const { turnId: activeTurnId, startedAt: activeTurnStartedAt } = effectiveTurnPresentation;
+    const liveOutputTokens = useMemo(
+      () =>
+        isTurnActive && !isTimelineDetached
+          ? estimateTurnOutputTokens(
+              effectiveStreamItems,
+              effectiveStreamHead ?? EMPTY_STREAM_HEAD,
+              activeTurnId,
+              activeTurnStartedAt,
+            )
+          : 0,
+      [
+        activeTurnId,
+        activeTurnStartedAt,
+        effectiveStreamHead,
+        effectiveStreamItems,
+        isTimelineDetached,
+        isTurnActive,
+      ],
+    );
     const turnFooterNode = useMemo(
       () =>
         isTurnActive || bottomTurnFooterHost ? (
           <TurnFooter
             isRunning={isTurnActive}
+            liveOutputTokens={liveOutputTokens}
+            activeTurnId={activeTurnId}
             inFlightTurnStartedAt={baseRenderModel.turnTiming.runningStartedAt}
             host={bottomTurnFooterHost}
             strategy={streamRenderStrategy}
@@ -1072,6 +1095,8 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
           />
         ) : null,
       [
+        activeTurnId,
+        liveOutputTokens,
         handleForkAssistantTurn,
         handleForkInFlightTurn,
         readOnly,
